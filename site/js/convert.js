@@ -6,7 +6,7 @@ export const CODES = {
   tag: 'Nietypowy znacznik części', order: 'Kolejność ułożona automatycznie', miss: 'Brak części z kolejności',
   unused: 'Część pominięta w kolejności', split: 'Automatyczny podział wersów', notag: 'Tekst bez znacznika',
   multi: 'Wiele zwrotek w jednej części', dup: 'Powtórzony znacznik', empty: 'Pusta pieśń', dupt: 'Powtórzony tytuł',
-  numx: 'Różne numery', title: 'Tytuł z pierwszego wersu', ai: 'Poprawione przez AI', bi: 'Pieśń dwujęzyczna – sprawdź podział',
+  numx: 'Różne numery', title: 'Tytuł z pierwszego wersu', numt: 'Liczba w tytule', ai: 'Poprawione przez AI', bi: 'Pieśń dwujęzyczna – sprawdź podział',
 };
 export const DEFAULTS = { num: true, order: true, split: true, max: 50, long: 70, noAuthor: false, sort: 'num', bi: true, sep: 'blank', rep: true, repStyle: 'slash', repCustom: '/{tekst}/ x{n}' };
 export const SEP_LINE = '――――――――';
@@ -216,6 +216,7 @@ export function convert(file, o = DEFAULTS, env = {}) {
       if (!num) num = String(+tn);
     }
   }
+  if (/\d/.test(title)) warn('numt', `Tytuł „${title}” zawiera liczbę – sprawdź, czy to nie numer pieśni`);
   const author = o.noAuthor ? '' : (get('author').trim() || get('copyright').trim());
   const ly = get('lyrics').replace(/\r/g, '');
   const pres = get('presentation').trim();

@@ -39,6 +39,8 @@ test('numer na początku tytułu i brak kolejności', () => {
 
 test('„Psalm 23” zostaje w tytule, „deszcz 239” nie', () => {
   assert.equal(conv(song('Psalm 23', '[V1]\n a')).title, 'Psalm 23');
+  assert.ok(conv(song('Psalm 23', '[V1]\n a')).warns.some(w => w.code === 'numt'));
+  assert.ok(!conv(song('Boże Ojcze 209', '[V1]\n a')).warns.some(w => w.code === 'numt'));
   assert.equal(conv(song('Pieśń cz. 2', '[V1]\n a')).title, 'Pieśń cz. 2');
   const s = conv(song('Przyjdź jak deszcz 239', '[V1]\n a'));
   assert.equal(s.title, 'Przyjdź jak deszcz'); assert.equal(s.num, '239');
