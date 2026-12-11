@@ -6,7 +6,7 @@ export const CODES = {
   tag: 'Nietypowy znacznik części', order: 'Kolejność ułożona automatycznie', miss: 'Brak części z kolejności',
   unused: 'Część pominięta w kolejności', split: 'Automatyczny podział wersów', notag: 'Tekst bez znacznika',
   multi: 'Wiele zwrotek w jednej części', dup: 'Powtórzony znacznik', empty: 'Pusta pieśń', dupt: 'Powtórzony tytuł',
-  numx: 'Różne numery', ai: 'Poprawione przez AI', bi: 'Pieśń dwujęzyczna – sprawdź podział',
+  numx: 'Różne numery', title: 'Tytuł z pierwszego wersu', ai: 'Poprawione przez AI', bi: 'Pieśń dwujęzyczna – sprawdź podział',
 };
 export const DEFAULTS = { num: true, order: true, split: true, max: 50, long: 70, noAuthor: false, sort: 'num', bi: true, sep: 'blank', rep: true, repStyle: 'slash', repCustom: '/{tekst}/ x{n}' };
 export const SEP_LINE = '――――――――';
@@ -203,12 +203,13 @@ export function convert(file, o = DEFAULTS, env = {}) {
   let num = ''; const hn = get('hymn_number').trim();
   if (/^\d+$/.test(hn)) num = String(+hn);
   if (o.num) {
-    let m = title.match(/^(\d{1,4})\s*[.)\-–]\s*(.+)$/) || title.match(/^(\d{1,4})\s+(\D.*)$/);
+    let m = title.match(/^(\d{1,4})\s*[.,)\-–]\s*(.+)$/) || title.match(/^(\d{1,4})\s+(\D.*)$/);
     let tn = null;
     if (m) { tn = m[1]; title = m[2].trim(); }
+    else if ((m = title.match(/^(\d{1,4})\.?$/))) { tn = m[1]; title = ''; }
     else {
       m = title.match(/^(.*\S)\s+(\d{1,4})$/);
-      if (m && !/(psalm|ps\.?|rozdz\.?|rozdział|cz\.?|część|nr)$/i.test(m[1])) { tn = m[2]; title = m[1].trim(); }
+      if (m && !/(^|\s)(psalm|ps\.?|rozdz\.?|rozdział|cz\.?|część|nr\.?)$/i.test(m[1])) { tn = m[2]; title = m[1].trim(); }
     }
     if (tn !== null) {
       if (num && num !== String(+tn)) warn('numx', `Numer w tytule (${+tn}) różni się od numeru pieśni (${num})`);
@@ -345,6 +346,13 @@ export function convert(file, o = DEFAULTS, env = {}) {
   const chunks = [];
   for (const s of order) for (const p of s.pages) chunks.push({ name: nameOf(s), text: p.join('\n') });
   if (!chunks.length) warn('empty', 'Pieśń nie ma tekstu – zostanie pominięta');
+  if (!title) {
+    let t = (chunks[0]?.text.split('\n')[0] || file.name.replace(/\.xml$/i, ''))
+      .replace(/\/\s*x\d+.*$/i, '').replace(/[\/\[\]:]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (t.length > 45) t = t.split(/[,.;!?]/)[0].trim();
+    title = t.replace(/[,.;:\s]+$/, '');
+    warn('title', `Tytuł był samym numerem – nadano tytuł z pierwszego wersu: „${title}”`);
+  }
   return { title, num, author, chunks, warns: W, raw: ly, pres, skip: !chunks.length };
 }
 
