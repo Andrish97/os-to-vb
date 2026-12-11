@@ -1,0 +1,14 @@
+name = "visiobible-konwerter"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+
+# Adresy strony, które mogą korzystać z API (oddzielone przecinkami). localhost jest zawsze dozwolony.
+[vars]
+ALLOWED_ORIGINS = "https://andrish97.github.io"
+GEMINI_MODEL = "gemini-2.5-flash"
+AI_DAILY_LIMIT = "500"
+
+# Identyfikator przestrzeni KV wpisuje automatycznie workflow „Worker” (patrz README).
+[[kv_namespaces]]
+binding = "STORE"
+id = "__KV_ID__"

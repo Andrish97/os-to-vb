@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Konwerter śpiewników OpenSong → VisioBible</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="login hidden" id="login">
+  <form class="card" id="loginForm">
+    <h2>Zaloguj się</h2>
+    <p class="mut" style="margin:0">Po zalogowaniu praca zapisuje się automatycznie, a poprawki AI idą przez serwer.</p>
+    <label>Adres serwera<input id="lApi" placeholder="https://visiobible-konwerter.….workers.dev" autocomplete="url"></label>
+    <label>Hasło<input id="lPass" type="password" autocomplete="current-password"></label>
+    <div class="err" id="lErr"></div>
+    <div class="row"><button class="pri" type="submit" id="lGo">Zaloguj</button><button type="button" id="lLocal">Pracuj bez logowania</button></div>
+  </form>
+</div>
+
+<header>
+  <div>
+    <h1>Konwerter śpiewników OpenSong → VisioBible</h1>
+    <p>Wczytaj pieśni OpenSong, przejrzyj ostrzeżenia, zaakceptuj układy i pobierz gotowe moduły .vbm.</p>
+  </div>
+  <span class="save" id="saveState"></span>
+  <button id="bAuth">Zaloguj</button>
+</header>
+<main>
+
+<section class="card" id="sLoad">
+  <h2>1. Wczytaj pieśni</h2>
+  <div class="drop" id="drop">
+    <p style="margin:0 0 10px">Przeciągnij tu folder <b>Songs</b> z OpenSonga, plik ZIP albo pojedyncze pliki pieśni.</p>
+    <div class="row" style="justify-content:center">
+      <label class="btn">Wybierz folder<input type="file" id="inDir" webkitdirectory multiple hidden></label>
+      <label class="btn">Wybierz ZIP<input type="file" id="inZip" accept=".zip" hidden></label>
+      <label class="btn">Wybierz pliki<input type="file" id="inFiles" multiple hidden></label>
+    </div>
+    <p class="mut" style="margin:10px 0 0">Każdy podfolder w <b>Songs</b> staje się osobnym śpiewnikiem. Pliki leżące luzem trafiają do śpiewnika „Pieśni luźne”. Ponowne wczytanie tego samego śpiewnika zachowuje zaakceptowane i poprawione pieśni.</p>
+  </div>
+  <div id="loadInfo" class="mut" style="margin-top:8px"></div>
+  <div class="bar hidden" id="loadBar"><i></i></div>
+</section>
+
+<section class="card" id="sOpts">
+  <h2>2. Zasady konwersji</h2>
+  <div class="row" style="gap:18px">
+    <label><input type="checkbox" id="oNum" checked> Numer z tytułu → „numer w wydaniu” (np. „Boże Ojcze 209”, „223. Bez zasług…”)</label>
+    <label><input type="checkbox" id="oOrder" checked> Brak kolejności → zwrotka, refren, zwrotka, refren…</label>
+    <label><input type="checkbox" id="oSplit" checked> Inteligentny podział długich wersów</label>
+    <label>jedna linijka dłuższa niż <input type="number" id="oMax" value="50" min="20" max="200" style="width:70px"> znaków</label>
+    <label>każdy wers dłuższy niż <input type="number" id="oLong" value="70" min="30" max="300" style="width:70px"> znaków</label>
+    <label><input type="checkbox" id="oNoAuthor"> Pomiń autora</label>
+    <label>Sortowanie <select id="oSort"><option value="num">numer, potem tytuł</option><option value="title">alfabetycznie</option><option value="file">jak w plikach</option></select></label>
+    <button id="bRecalc">Przelicz ponownie</button>
+  </div>
+  <p class="mut" style="margin:8px 0 0">„Przelicz ponownie” nie rusza pieśni zaakceptowanych ani poprawionych ręcznie.</p>
+</section>
+
+<section class="card hidden" id="sBooks">
+  <h2>3. Śpiewniki</h2>
+  <div style="overflow-x:auto"><table id="tBooks"></table></div>
+  <div class="row" style="margin-top:10px">
+    <button class="pri" id="bAll">Pobierz wszystkie (ZIP)</button>
+    <span class="mut" id="allInfo"></span>
+  </div>
+  <p class="mut" style="margin:8px 0 0">Gotowe pliki .vbm wrzuć do folderu <b>Modules</b> programu Visio Bible i dodaj je w programie do listy modułów.</p>
+</section>
+
+<section class="card hidden" id="sWork">
+  <h2>4. Przegląd i akceptacja</h2>
+  <div class="row" style="margin-bottom:10px">
+    <select id="fBook" aria-label="Śpiewnik"></select>
+    <select id="fState" aria-label="Stan">
+      <option value="all">wszystkie</option>
+      <option value="todo" selected>do akceptacji</option>
+      <option value="warn">z ostrzeżeniami</option>
+      <option value="ok">zaakceptowane / bez uwag</option>
+      <option value="edited">poprawione ręcznie</option>
+    </select>
+    <select id="fCode" aria-label="Typ ostrzeżenia"><option value="">każdy typ ostrzeżenia</option></select>
+    <input id="fText" placeholder="Szukaj tytułu…" style="flex:1;min-width:160px">
+    <button class="ok" id="bAcceptVis">Akceptuj widoczne</button>
+    <button id="bAiBatch">AI dla widocznych</button>
+    <button id="bAiStop" class="hidden">Zatrzymaj AI</button>
+  </div>
+  <div class="mut" id="aiInfo" style="margin-bottom:6px"></div>
+  <div class="work">
+    <div>
+      <div class="mut" id="listInfo" style="margin-bottom:6px"></div>
+      <div class="list" id="list"></div>
+    </div>
+    <div id="detail" class="mut">Wybierz pieśń z listy.</div>
+  </div>
+</section>
+
+</main>
+<script src="config.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

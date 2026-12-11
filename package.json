@@ -1,0 +1,13 @@
+{
+  "name": "visiobible-konwerter",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "dev": "npx --yes serve site -l 8080",
+    "worker:dev": "cd worker && npx --yes wrangler@4 dev"
+  },
+  "devDependencies": {
+    "@xmldom/xmldom": "^0.9.8"
+  }
+}

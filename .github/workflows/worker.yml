@@ -1,0 +1,62 @@
+name: Serwer (Cloudflare Worker)
+
+on:
+  push:
+    branches: [main]
+    paths: ['worker/**', '.github/workflows/worker.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: worker
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    defaults:
+      run:
+        working-directory: worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Sprawdź sekrety
+        run: |
+          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
+            if [ -z "${!v}" ]; then echo "::error::Brak sekretu $v w ustawieniach repozytorium (Settings → Secrets → Actions)"; exit 1; fi
+          done
+
+      - name: Przestrzeń KV (utwórz, jeśli nie ma)
+        run: |
+          API="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/storage/kv/namespaces"
+          AUTH="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          ID=$(curl -fsS -H "$AUTH" "$API?per_page=100" | jq -r '.result[] | select(.title=="visiobible-konwerter") | .id' | head -1)
+          if [ -z "$ID" ]; then
+            ID=$(curl -fsS -X POST -H "$AUTH" -H 'Content-Type: application/json' -d '{"title":"visiobible-konwerter"}' "$API" | jq -r '.result.id')
+            echo "Utworzono KV $ID"
+          fi
+          test -n "$ID" && test "$ID" != null
+          sed -i "s/__KV_ID__/$ID/" wrangler.toml
+
+      - name: Wdrożenie
+        run: npx --yes wrangler@4 deploy | tee deploy.log
+
+      - name: Sekrety Workera
+        env:
+          APP_PASSWORD: ${{ secrets.APP_PASSWORD }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          for v in APP_PASSWORD GEMINI_API_KEY; do
+            if [ -n "${!v}" ]; then printf '%s' "${!v}" | npx --yes wrangler@4 secret put "$v"; else echo "::warning::Sekret $v nie jest ustawiony w GitHubie – pomijam"; fi
+          done
+
+      - name: Adres serwera
+        run: |
+          URL=$(grep -o 'https://[^ ]*workers\.dev' deploy.log | head -1)
+          echo "### Serwer działa pod adresem: $URL" >> "$GITHUB_STEP_SUMMARY"
+          echo "Wpisz go w GitHubie jako zmienną VB_API_URL (Settings → Secrets and variables → Actions → Variables) albo na ekranie logowania." >> "$GITHUB_STEP_SUMMARY"

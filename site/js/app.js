@@ -1,0 +1,363 @@
+import { convert, bookOf, sortSongs, CODES } from './convert.js';
+import { buildVbm, vbmName } from './vbm.js';
+import { api } from './api.js';
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const State = { books: [], sel: null, stop: false, online: false };
+const bookOfSong = new WeakMap();
+let uid = 0;
+
+const opts = () => ({ num: $('oNum').checked, order: $('oOrder').checked, split: $('oSplit').checked,
+  max: +$('oMax').value || 50, long: +$('oLong').value || 70, noAuthor: $('oNoAuthor').checked, sort: $('oSort').value });
+const status = s => s.skip ? 'e' : s.accepted ? 'ok' : s.warns.length ? 'w' : 'ok';
+
+function mkSong(f, o) {
+  const c = convert(f, o); if (!c) return null;
+  return { id: ++uid, path: f.path, file: f.name, src: f.text, accepted: false, edited: false, ...c };
+}
+function link(book) { for (const s of book.songs) { s.id = s.id || ++uid; bookOfSong.set(s, book); } return book; }
+
+/* ---------- zapis ---------- */
+const dirty = new Set(); let saveTimer = null, saving = false;
+function setSave(text, cls = '') { const e = $('saveState'); e.textContent = text; e.className = 'save ' + cls; }
+function markDirty(book) {
+  if (!book) return;
+  dirty.add(book);
+  if (!State.online) { setSave('Praca nie jest zapisywana – zaloguj się', 'dirty'); return; }
+  setSave('Niezapisane zmiany…', 'dirty');
+  clearTimeout(saveTimer); saveTimer = setTimeout(flush, 2500);
+}
+const serial = b => ({ key: b.key, name: b.name, short: b.short, on: b.on,
+  songs: b.songs.map(({ id, ...s }) => s) });
+async function flush() {
+  if (saving || !State.online) return;
+  saving = true;
+  try {
+    while (dirty.size) {
+      const b = dirty.values().next().value; dirty.delete(b);
+      setSave(`Zapisuję „${b.name}”…`, 'dirty');
+      try { await api.save(b.key, serial(b)); }
+      catch (e) { dirty.add(b); setSave('Nie zapisano: ' + e.message, 'bad'); clearTimeout(saveTimer); saveTimer = setTimeout(flush, 15000); return; }
+    }
+    setSave('Zapisano ' + new Date().toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' }), 'ok');
+  } finally { saving = false; }
+}
+window.addEventListener('beforeunload', e => { if (dirty.size && State.online) { flush(); e.preventDefault(); e.returnValue = ''; } });
+
+/* ---------- logowanie ---------- */
+function showLogin(show) {
+  $('login').classList.toggle('hidden', !show);
+  if (show) { $('lApi').value = api.base; ($('lApi').value ? $('lPass') : $('lApi')).focus(); }
+}
+function setOnline(on) {
+  State.online = on;
+  $('bAuth').textContent = on ? 'Wyloguj' : 'Zaloguj';
+  if (!on) setSave(State.books.length ? 'Praca nie jest zapisywana – zaloguj się' : '', 'dirty');
+}
+$('loginForm').addEventListener('submit', async e => {
+  e.preventDefault(); $('lErr').textContent = ''; $('lGo').disabled = true;
+  try {
+    api.base = $('lApi').value; await api.login($('lPass').value);
+    $('lPass').value = ''; showLogin(false); await start();
+  } catch (err) { $('lErr').textContent = err.message; }
+  finally { $('lGo').disabled = false; }
+});
+$('lLocal').addEventListener('click', () => { showLogin(false); setOnline(false); });
+$('bAuth').addEventListener('click', async () => {
+  if (State.online) { await flush(); api.logout(); setOnline(false); return; }
+  showLogin(true);
+});
+window.addEventListener('vb-logout', () => { setOnline(false); showLogin(true); $('lErr').textContent = 'Sesja wygasła – zaloguj się ponownie.'; });
+
+async function start() {
+  if (!api.base || !api.token) { setOnline(false); showLogin(true); return; }
+  setOnline(true); setSave('Wczytuję zapisaną pracę…');
+  try {
+    const list = await api.list();
+    const books = [];
+    for (const it of list) { setSave(`Wczytuję „${it.key}”…`); books.push(link(await api.load(it.key))); }
+    if (books.length) { State.books = books; refresh(); }
+    setSave(books.length ? `Wczytano ${books.length} śpiewników` : 'Połączono – brak zapisanej pracy', 'ok');
+  } catch (e) { setSave('Błąd: ' + e.message, 'bad'); }
+}
+
+/* ---------- wczytywanie plików ---------- */
+const SKIP = /\.(pdf|jpe?g|png|gif|bmp|mp3|mp4|txt|docx?|zip|ini|db)$/i;
+async function ingest(entries) {
+  const bar = $('loadBar'); bar.classList.remove('hidden');
+  const files = []; let i = 0;
+  for (const e of entries) {
+    if (++i % 50 === 0) { bar.firstElementChild.style.width = (i / entries.length * 100) + '%'; await new Promise(r => setTimeout(r)); }
+    if (SKIP.test(e.path) || /(^|\/)\./.test(e.path)) continue;
+    let text; try { text = await e.read(); } catch { continue; }
+    if (!/<song[\s>]/.test(text.slice(0, 4000))) continue;
+    files.push({ path: e.path, name: e.path.split('/').pop(), book: bookOf(e.path), text });
+  }
+  bar.classList.add('hidden');
+  const o = opts(); const groups = new Map();
+  for (const f of files) (groups.get(f.book) || groups.set(f.book, []).get(f.book)).push(f);
+  let kept = 0;
+  for (const [key, fs] of groups) {
+    let book = State.books.find(b => b.key === key);
+    const old = new Map(book ? book.songs.filter(s => s.accepted || s.edited).map(s => [s.path, s]) : []);
+    const songs = [];
+    for (const f of fs) {
+      const prev = old.get(f.path);
+      if (prev) { songs.push(prev); kept++; continue; }
+      const s = mkSong(f, o); if (s) songs.push(s);
+    }
+    if (!book) { book = { key, name: key, short: key.length > 16 ? key.split(' ')[0] : key, on: true, songs }; State.books.push(book); }
+    else book.songs = songs;
+    link(book); markDirty(book);
+  }
+  $('loadInfo').textContent = `Wczytano ${files.length} pieśni w ${groups.size} śpiewnikach z ${entries.length} plików.` + (kept ? ` Zachowano ${kept} wcześniej zaakceptowanych lub poprawionych.` : '');
+  refresh();
+}
+function recalc() {
+  const o = opts();
+  for (const b of State.books) {
+    b.songs = b.songs.map(s => {
+      if (s.accepted || s.edited) return s;
+      const n = mkSong({ path: s.path, name: s.file, text: s.src }, o);
+      return n ? Object.assign(n, { id: s.id }) : s;
+    });
+    link(b); markDirty(b);
+  }
+  refresh();
+}
+function dupTitles() {
+  for (const b of State.books) {
+    const seen = new Set();
+    for (const s of b.songs) {
+      s.warns = s.warns.filter(w => w.code !== 'dupt');
+      const k = s.title.toLowerCase();
+      if (seen.has(k)) s.warns.push({ code: 'dupt', msg: 'Taki sam tytuł ma inna pieśń w tym śpiewniku' }); else seen.add(k);
+    }
+  }
+}
+function refresh() {
+  dupTitles();
+  ['sBooks', 'sWork'].forEach(id => $(id).classList.toggle('hidden', !State.books.length));
+  renderBooks(); renderFilters(); renderList(); renderDetail();
+}
+
+/* ---------- śpiewniki ---------- */
+function renderBooks() {
+  const rows = State.books.map((b, i) => {
+    const w = b.songs.filter(s => status(s) === 'w').length, sk = b.songs.filter(s => s.skip).length;
+    return `<tr><td><input type="checkbox" data-on="${i}" ${b.on ? 'checked' : ''} aria-label="Uwzględnij"></td>
+      <td><input data-name="${i}" value="${esc(b.name)}" style="width:100%" aria-label="Nazwa"></td>
+      <td><input data-short="${i}" value="${esc(b.short)}" style="width:140px" aria-label="Krótka nazwa"></td>
+      <td class="n">${b.songs.length - sk}</td>
+      <td>${w ? `<span class="tag t-w">${w} do akceptacji</span>` : '<span class="tag t-ok">gotowe</span>'}${sk ? ` <span class="tag t-e">${sk} pustych</span>` : ''}</td>
+      <td class="n"><button data-dl="${i}">Pobierz .vbm</button> <button data-rm="${i}" title="Usuń śpiewnik">✕</button></td></tr>`;
+  }).join('');
+  $('tBooks').innerHTML = `<thead><tr><th></th><th>Nazwa śpiewnika</th><th>Krótka nazwa</th><th class="n">Pieśni</th><th>Stan</th><th></th></tr></thead><tbody>${rows}</tbody>`;
+  const tot = State.books.filter(b => b.on).reduce((a, b) => a + b.songs.filter(s => status(s) === 'w').length, 0);
+  $('allInfo').textContent = tot ? `Uwaga: ${tot} pieśni wciąż czeka na akceptację (zostaną zapisane w obecnej postaci).` : 'Wszystko zaakceptowane.';
+}
+$('tBooks').addEventListener('input', e => {
+  const t = e.target, d = t.dataset;
+  if (d.name !== undefined) { State.books[d.name].name = t.value; markDirty(State.books[d.name]); }
+  if (d.short !== undefined) { State.books[d.short].short = t.value; markDirty(State.books[d.short]); }
+  if (d.on !== undefined) { State.books[d.on].on = t.checked; markDirty(State.books[d.on]); renderBooks(); }
+});
+$('tBooks').addEventListener('change', e => { if (e.target.dataset.name !== undefined) renderFilters(); });
+$('tBooks').addEventListener('click', async e => {
+  const d = e.target.dataset;
+  if (d.dl !== undefined) { const b = State.books[d.dl]; save(new Blob([await buildVbm(b, sortSongs(b.songs, opts().sort))]), vbmName(b.name)); }
+  if (d.rm !== undefined) {
+    const b = State.books[d.rm];
+    if (!confirm(`Usunąć śpiewnik „${b.name}” razem z akceptacjami i poprawkami? Tego nie da się cofnąć.`)) return;
+    State.books.splice(+d.rm, 1); dirty.delete(b);
+    if (State.sel && bookOfSong.get(State.sel) === b) State.sel = null;
+    if (State.online) { try { await api.remove(b.key); } catch (err) { setSave('Nie usunięto z serwera: ' + err.message, 'bad'); } }
+    refresh();
+  }
+});
+
+/* ---------- lista ---------- */
+function renderFilters() {
+  const fb = $('fBook').value;
+  $('fBook').innerHTML = State.books.map((b, i) => `<option value="${i}">${esc(b.name)}</option>`).join('');
+  if (fb && State.books[fb]) $('fBook').value = fb;
+  const codes = new Map();
+  for (const b of State.books) for (const s of b.songs) for (const w of s.warns) codes.set(w.code, (codes.get(w.code) || 0) + 1);
+  const fc = $('fCode').value;
+  $('fCode').innerHTML = '<option value="">każdy typ ostrzeżenia</option>' + [...codes].map(([c, n]) => `<option value="${c}">${esc(CODES[c] || c)} (${n})</option>`).join('');
+  $('fCode').value = codes.has(fc) ? fc : '';
+}
+function visible() {
+  const b = State.books[$('fBook').value]; if (!b) return [];
+  const st = $('fState').value, code = $('fCode').value, q = $('fText').value.trim().toLowerCase();
+  return b.songs.filter(s => {
+    if (q && !s.title.toLowerCase().includes(q) && !s.num.startsWith(q)) return false;
+    if (code && !s.warns.some(w => w.code === code)) return false;
+    if (st === 'todo') return status(s) === 'w';
+    if (st === 'warn') return s.warns.length > 0;
+    if (st === 'ok') return status(s) === 'ok';
+    if (st === 'edited') return s.edited;
+    return true;
+  });
+}
+function renderList() {
+  const v = visible();
+  $('listInfo').textContent = `${v.length} pieśni na liście`;
+  $('list').innerHTML = v.slice(0, 1500).map(s => `<div class="it${State.sel === s ? ' sel' : ''}" data-id="${s.id}"><span class="dot d-${s.skip ? 'e' : s.edited && !s.accepted ? 'a' : status(s) === 'w' ? 'w' : 'ok'}"></span><span class="tt">${s.num ? esc(s.num) + '. ' : ''}${esc(s.title)}</span>${s.warns.length && !s.accepted ? `<span class="tag t-w">${s.warns.length}</span>` : ''}</div>`).join('')
+    + (v.length > 1500 ? '<div class="it mut">… zawęź wyszukiwanie</div>' : '');
+}
+['fBook', 'fState', 'fCode'].forEach(id => $(id).addEventListener('change', renderList));
+$('fText').addEventListener('input', renderList);
+const byId = id => { for (const b of State.books) for (const s of b.songs) if (s.id == id) return s; };
+$('list').addEventListener('click', e => { const it = e.target.closest('.it[data-id]'); if (!it) return; State.sel = byId(it.dataset.id); renderList(); renderDetail(); });
+$('bAcceptVis').addEventListener('click', () => {
+  for (const s of visible()) if (!s.skip && !s.accepted) { s.accepted = true; markDirty(bookOfSong.get(s)); }
+  renderList(); renderBooks(); renderDetail();
+});
+
+/* ---------- szczegóły pieśni ---------- */
+const NAME_LIST = ['Zwrotka 1', 'Zwrotka 2', 'Zwrotka 3', 'Zwrotka 4', 'Refren', 'Most', 'Solo', 'Wejście', 'Zakończenie'];
+function renderDetail() {
+  const s = State.sel, d = $('detail');
+  if (!s || !bookOfSong.get(s) || !State.books.includes(bookOfSong.get(s))) { d.innerHTML = 'Wybierz pieśń z listy.'; d.className = 'mut'; return; }
+  d.className = '';
+  d.innerHTML = `
+  <div class="row" style="margin-bottom:8px">
+    <input id="eNum" value="${esc(s.num)}" placeholder="nr" style="width:70px" aria-label="Numer w wydaniu">
+    <input id="eTitle" value="${esc(s.title)}" style="flex:1" aria-label="Tytuł">
+    <input id="eAuth" value="${esc(s.author)}" placeholder="autor / źródło" style="width:180px" aria-label="Autor">
+  </div>
+  ${s.warns.length ? `<div class="warnbox"><b>Ostrzeżenia</b><ul style="margin:4px 0 0;padding-left:18px">${s.warns.map(w => `<li>${esc(w.msg)}</li>`).join('')}</ul></div>` : ''}
+  <div class="row" style="margin:8px 0">
+    <button class="ok" id="eAcc">${s.accepted ? '✓ Zaakceptowano' : 'Zaakceptuj'}</button>
+    <button id="eNext">Zaakceptuj i następna</button>
+    <button id="eAi" ${State.online ? '' : 'disabled title="Zaloguj się, aby używać AI"'}>Popraw z AI</button>
+    <button id="eReset">Przywróć automatyczny</button>
+    <label><input type="checkbox" id="eSkip" ${s.skip ? 'checked' : ''}> pomiń tę pieśń</label>
+  </div>
+  <div class="two">
+    <div><div class="mut">Oryginał OpenSong · ${esc(s.file)}${s.pres ? ` · kolejność: <b>${esc(s.pres)}</b>` : ' · brak kolejności'}</div><pre class="raw">${esc(s.raw)}</pre></div>
+    <div>
+      <div class="mut">Części w VisioBible (w kolejności wyświetlania)</div>
+      <div>${s.chunks.map((c, i) => `<div class="chunk"><div class="row" style="margin-bottom:6px">
+        <input data-cn="${i}" value="${esc(c.name)}" list="names" aria-label="Nazwa części">
+        <button data-up="${i}" title="W górę">↑</button><button data-down="${i}" title="W dół">↓</button><button data-dup="${i}" title="Powtórz">⧉</button><button data-del="${i}" title="Usuń">✕</button></div>
+        <textarea data-ct="${i}" rows="${Math.min(12, c.text.split('\n').length + 1)}" aria-label="Tekst części">${esc(c.text)}</textarea></div>`).join('')}</div>
+      <button id="eAdd">+ Dodaj część</button>
+      <div class="mut" style="margin:12px 0 6px">Podgląd slajdów</div>
+      <div class="slides">${s.chunks.map(c => `<div><div class="slide">${esc(c.text)}</div><div class="cap">${esc(c.name)}</div></div>`).join('')}</div>
+    </div>
+  </div>
+  <datalist id="names">${NAME_LIST.map(n => `<option value="${n}">`).join('')}</datalist>`;
+}
+function edited(s) { s.edited = true; s.accepted = false; markDirty(bookOfSong.get(s)); }
+$('detail').addEventListener('input', e => {
+  const s = State.sel, t = e.target; if (!s) return;
+  if (t.id === 'eNum') s.num = t.value.replace(/\D/g, '');
+  else if (t.id === 'eTitle') s.title = t.value;
+  else if (t.id === 'eAuth') s.author = t.value;
+  else if (t.dataset.cn !== undefined) s.chunks[t.dataset.cn].name = t.value;
+  else if (t.dataset.ct !== undefined) s.chunks[t.dataset.ct].text = t.value;
+  else if (t.id === 'eSkip') { s.skip = t.checked; markDirty(bookOfSong.get(s)); renderBooks(); renderList(); return; }
+  else return;
+  edited(s);
+  const acc = $('eAcc'); if (acc) acc.textContent = 'Zaakceptuj';
+});
+$('detail').addEventListener('change', e => { if (e.target.dataset.ct !== undefined || e.target.dataset.cn !== undefined || e.target.id === 'eTitle') renderList(); });
+$('detail').addEventListener('click', async e => {
+  const s = State.sel, t = e.target; if (!s || t.tagName !== 'BUTTON') return;
+  const c = s.chunks, b = bookOfSong.get(s);
+  const mv = (i, j) => { if (j >= 0 && j < c.length) [c[i], c[j]] = [c[j], c[i]]; };
+  if (t.id === 'eAcc' || t.id === 'eNext') {
+    s.accepted = true; markDirty(b);
+    if (t.id === 'eNext') { const v = visible(); const i = v.indexOf(s); State.sel = v.find((x, k) => k > i && status(x) === 'w') || v.find(x => status(x) === 'w' && x !== s) || null; }
+    renderList(); renderBooks(); renderDetail(); return;
+  }
+  if (t.id === 'eReset') {
+    const n = mkSong({ path: s.path, name: s.file, text: s.src }, opts());
+    if (n) { const id = s.id; Object.assign(s, n, { id }); markDirty(b); }
+    renderList(); renderBooks(); renderDetail(); return;
+  }
+  if (t.id === 'eAi') {
+    t.disabled = true; t.textContent = 'AI pracuje…';
+    try { await aiFix(s); } catch (err) { $('detail').insertAdjacentHTML('afterbegin', `<div class="warnbox" style="border-color:#7a2c2c;background:#2a1414">${esc(err.message)}</div>`); t.disabled = false; t.textContent = 'Popraw z AI'; return; }
+    renderList(); renderBooks(); renderFilters(); renderDetail(); return;
+  }
+  if (t.id === 'eAdd') c.push({ name: 'Zwrotka', text: '' });
+  else if (t.dataset.up !== undefined) mv(+t.dataset.up, +t.dataset.up - 1);
+  else if (t.dataset.down !== undefined) mv(+t.dataset.down, +t.dataset.down + 1);
+  else if (t.dataset.dup !== undefined) c.splice(+t.dataset.dup + 1, 0, { ...c[+t.dataset.dup] });
+  else if (t.dataset.del !== undefined) c.splice(+t.dataset.del, 1);
+  else return;
+  edited(s); renderList(); renderDetail();
+});
+
+/* ---------- AI ---------- */
+async function aiFix(s) {
+  if (!State.online) throw new Error('Zaloguj się, aby używać AI.');
+  const o = await api.ai(s);
+  s.chunks = o.chunks; if (o.title) s.title = o.title; if (o.number !== undefined) s.num = o.number;
+  s.warns = s.warns.filter(w => w.code !== 'ai').concat({ code: 'ai', msg: 'Układ przygotował asystent AI – sprawdź przed akceptacją' });
+  edited(s);
+}
+$('bAiBatch').addEventListener('click', async () => {
+  if (!State.online) { $('aiInfo').textContent = 'Zaloguj się, aby używać AI.'; return; }
+  const v = visible().filter(s => !s.skip); if (!v.length) return;
+  if (!confirm(`Poprawić z AI ${v.length} pieśni? Każda to jedno wywołanie Gemini.`)) return;
+  State.stop = false; $('bAiStop').classList.remove('hidden'); $('bAiBatch').disabled = true;
+  let n = 0, err = 0, last = '';
+  for (const s of v) {
+    if (State.stop) break;
+    $('aiInfo').textContent = `AI: ${n + 1}/${v.length} – ${s.title}`;
+    try { await aiFix(s); } catch (e) { err++; last = e.message; if (/limit|klucz|Zaloguj/i.test(e.message)) break; }
+    n++; if (n % 5 === 0) renderList();
+  }
+  $('bAiStop').classList.add('hidden'); $('bAiBatch').disabled = false;
+  $('aiInfo').textContent = `AI poprawiło ${n - err} pieśni${err ? `, błędy: ${err} (${last})` : ''}. Znajdziesz je w filtrze „poprawione ręcznie”.`;
+  renderFilters(); renderList(); renderBooks(); renderDetail();
+});
+$('bAiStop').addEventListener('click', () => { State.stop = true; });
+
+/* ---------- pobieranie ---------- */
+function save(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+}
+$('bAll').addEventListener('click', async () => {
+  const z = new JSZip();
+  for (const b of State.books.filter(b => b.on)) z.file(vbmName(b.name), await buildVbm(b, sortSongs(b.songs, opts().sort)));
+  save(await z.generateAsync({ type: 'blob' }), 'spiewniki VisioBible.zip');
+});
+
+/* ---------- wejścia plików ---------- */
+const fromFiles = list => [...list].map(f => ({ path: f.webkitRelativePath || f.name, read: () => f.text() }));
+$('inDir').addEventListener('change', e => ingest(fromFiles(e.target.files)));
+$('inFiles').addEventListener('change', e => ingest(fromFiles(e.target.files)));
+async function fromZip(file) {
+  const z = await JSZip.loadAsync(file); const out = [];
+  z.forEach((p, en) => { if (!en.dir) out.push({ path: p, read: () => en.async('string') }); });
+  return out;
+}
+$('inZip').addEventListener('change', async e => { if (e.target.files[0]) ingest(await fromZip(e.target.files[0])); });
+const dz = $('drop');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('on'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('on'));
+async function walk(entry, path, out) {
+  if (entry.isFile) { out.push({ path: path + entry.name, read: () => new Promise((res, rej) => entry.file(f => f.text().then(res, rej), rej)) }); return; }
+  const rd = entry.createReader(); let batch;
+  do { batch = await new Promise((res, rej) => rd.readEntries(res, rej)); for (const en of batch) await walk(en, path + entry.name + '/', out); } while (batch.length);
+}
+dz.addEventListener('drop', async e => {
+  e.preventDefault(); dz.classList.remove('on');
+  const files = [...e.dataTransfer.files];
+  if (files.length === 1 && /\.zip$/i.test(files[0].name)) { ingest(await fromZip(files[0])); return; }
+  const items = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  const out = []; for (const it of items) await walk(it, '', out);
+  ingest(out);
+});
+['oNum', 'oOrder', 'oSplit', 'oMax', 'oLong', 'oNoAuthor'].forEach(id => $(id).addEventListener('change', () => { if (State.books.length) recalc(); }));
+$('oSort').addEventListener('change', renderBooks);
+$('bRecalc').addEventListener('click', () => { if (State.books.length) recalc(); });
+
+start();

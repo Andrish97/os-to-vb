@@ -1,0 +1,121 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DOMParser } from '@xmldom/xmldom';
+import { inflateSync } from 'node:zlib';
+import { convert, bookOf, normTag, sortSongs, DEFAULTS } from '../site/js/convert.js';
+import { buildVbm } from '../site/js/vbm.js';
+
+const env = { parseXml: t => new DOMParser({ onError: () => {} }).parseFromString(t, 'text/xml') };
+const song = (title, lyrics, presentation = '', extra = '') =>
+  `<?xml version="1.0" encoding="UTF-8"?>\n<song>\n  <title>${title}</title>\n  <author></author>\n  <presentation>${presentation}</presentation>\n${extra}  <lyrics>${lyrics}</lyrics>\n</song>`;
+const conv = (xml, o = {}) => convert({ path: 'Songs/Test/a.xml', name: 'a.xml', text: xml }, { ...DEFAULTS, ...o }, env);
+
+test('znaczniki części', () => {
+  assert.equal(normTag('1').key, 'V1');
+  assert.equal(normTag('c').key, 'C');
+  assert.equal(normTag('V2/2').key, 'V2/2');
+  assert.equal(normTag('CCCV1').key, 'V1');
+  assert.equal(normTag('REF').key, 'C');
+  assert.equal(normTag(':Zmartwychwstał Pan,:'), null);
+});
+
+test('numer z tytułu, kolejność, akordy, etykiety', () => {
+  const s = conv(song('Boże Ojcze 209', '[1]\n.G  D\n Boże Ojcze nie wiem\n Jak żyć\n\n[C]\n Ref.: Będę śpiewał Ci\n /na chwałę/ x2\n\n[2]\n Druga zwrotka', '1 C 2 C'));
+  assert.equal(s.title, 'Boże Ojcze');
+  assert.equal(s.num, '209');
+  assert.deepEqual(s.chunks.map(c => c.name), ['Zwrotka 1', 'Refren', 'Zwrotka 2', 'Refren']);
+  assert.equal(s.chunks[0].text, 'Boże Ojcze nie wiem\nJak żyć');
+  assert.equal(s.chunks[1].text, 'Będę śpiewał Ci\n/na chwałę/ x2');
+  assert.equal(s.warns.length, 0);
+});
+
+test('numer na początku tytułu i brak kolejności', () => {
+  const s = conv(song('223. Bez zasług mych', '[V1]\n a\n[C]\n r\n[V2]\n b'));
+  assert.equal(s.num, '223');
+  assert.equal(s.title, 'Bez zasług mych');
+  assert.deepEqual(s.chunks.map(c => c.text), ['a', 'r', 'b', 'r']);
+  assert.ok(s.warns.some(w => w.code === 'order'));
+});
+
+test('„Psalm 23” zostaje w tytule', () => {
+  assert.equal(conv(song('Psalm 23', '[V1]\n a')).title, 'Psalm 23');
+});
+
+test('powtórzenia [: :] to tekst, nie znacznik', () => {
+  const s = conv(song('X', '[V1]\n a\n[:Zmartwychwstał Pan,:]\n b'));
+  assert.equal(s.chunks.length, 1);
+  assert.match(s.chunks[0].text, /\[:Zmartwychwstał Pan,:\]/);
+});
+
+test('literówka w kolejności → nieużyta część tego typu', () => {
+  const s = conv(song('X', '[V1]\n a\n[C]\n r\n[V3]\n c', 'V1 C V2 C'));
+  assert.deepEqual(s.chunks.map(c => c.name), ['Zwrotka 1', 'Refren', 'Zwrotka 3', 'Refren']);
+  assert.ok(s.warns.some(w => w.code === 'miss'));
+});
+
+test('znacznik z tekstem w tej samej linii i kontynuacja V1/2', () => {
+  const s = conv(song('X', '[1]Pierwszy wers\n drugi\n[V1/2]\n dalej', 'V1 V1/2'));
+  assert.deepEqual(s.chunks.map(c => [c.name, c.text]), [['Zwrotka 1', 'Pierwszy wers\ndrugi'], ['Zwrotka 1', 'dalej']]);
+});
+
+test('podział || na slajdy i | na wersy', () => {
+  const s = conv(song('X', '[V1]\n a|b||c'));
+  assert.deepEqual(s.chunks.map(c => c.text), ['a\nb', 'c']);
+});
+
+test('inteligentny podział jednej długiej linijki', () => {
+  const s = conv(song('X', '[V1]\n Alleluja, chwalcie Pana, Nućcie Jemu chwałę, cześć! Chwalcie, wszyscy aniołowie, Głosząc Jego łaski wieść!'));
+  assert.deepEqual(s.chunks[0].text.split('\n'), ['Alleluja, chwalcie Pana,', 'Nućcie Jemu chwałę, cześć!', 'Chwalcie, wszyscy aniołowie,', 'Głosząc Jego łaski wieść!']);
+  assert.ok(s.warns.some(w => w.code === 'split'));
+  assert.equal(conv(song('X', '[V1]\n Alleluja, chwalcie Pana, Nućcie Jemu chwałę, cześć! Chwalcie, wszyscy aniołowie'), { split: false }).chunks[0].text.split('\n').length, 1);
+});
+
+test('wiele zwrotek w jednej części (cyfry w pierwszej kolumnie)', () => {
+  const s = conv(song('X', '[V]\n1Pierwsza\n2Druga\n'));
+  assert.deepEqual(s.chunks.map(c => [c.name, c.text]), [['Zwrotka 1', 'Pierwsza'], ['Zwrotka 2', 'Druga']]);
+});
+
+test('BOM, nie-pieśń i pusta pieśń', () => {
+  assert.ok(conv('﻿' + song('X', '[V1]\n a')));
+  assert.equal(conv('<?xml version="1.0"?><set/>'), null);
+  assert.equal(conv(song('X', '')).skip, true);
+});
+
+test('śpiewnik z folderu', () => {
+  assert.equal(bookOf('openSong/Songs/Zbiór Pieśni _2000_/a.xml'), 'Zbiór Pieśni (2000)');
+  assert.equal(bookOf('Songs/a.xml'), 'Pieśni luźne');
+  assert.equal(bookOf('a.xml'), 'Pieśni luźne');
+});
+
+// Odczyt .vbm – ta sama struktura, którą czyta VisioBible
+function readVbm(buf) {
+  const b = Buffer.from(buf);
+  assert.equal(b.subarray(0, 16).toString('latin1'), 'VisioBibleModule');
+  const comp = b.readUInt32LE(20), raw = b.readUInt32LE(24);
+  const start = b.length - 4 - comp;
+  const d = inflateSync(b.subarray(start, start + comp));
+  assert.equal(d.length, raw);
+  let p = 0;
+  const s = () => { const n = d.readUInt16LE(p); p += 2; const t = d.subarray(p, p + 2 * n).toString('utf16le'); p += 2 * n; return t; };
+  const i = () => { const v = d.readUInt32LE(p); p += 4; return v; };
+  const head = { name: s(), short: s(), z: i(), desc: s() };
+  const songs = [];
+  for (let k = i(); k > 0; k--) {
+    const so = { title: s(), a: s(), author: s(), x: i(), meta: s(), chunks: [] };
+    for (let c = i(); c > 0; c--) so.chunks.push({ name: s(), text: s(), f: i() });
+    songs.push(so);
+  }
+  assert.equal(i(), 0); assert.equal(p, d.length);
+  return { head, songs, tail: b.subarray(b.length - 4) };
+}
+
+test('zapis .vbm', async () => {
+  const a = conv(song('Druga 2', '[V1]\n b')), b = conv(song('Pierwsza 1', '[V1]\n a\n b'));
+  const buf = await buildVbm({ name: 'Śpiewnik Test', short: 'Test' }, sortSongs([a, b], 'num'));
+  const v = readVbm(buf);
+  assert.equal(v.head.name, 'Śpiewnik Test');
+  assert.deepEqual(v.songs.map(s => s.title), ['Pierwsza', 'Druga']);
+  assert.equal(v.songs[0].meta, '$TUNE$=\r\n$ID$=1\r\n');
+  assert.equal(v.songs[0].chunks[0].text, 'a\r\nb\r\n');
+  assert.deepEqual([...v.tail], [0, 0, 0, 0]);
+});
