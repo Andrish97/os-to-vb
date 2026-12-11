@@ -12,7 +12,8 @@
   <form class="card" id="loginForm">
     <h2>Zaloguj się</h2>
     <p class="mut" style="margin:0">Po zalogowaniu praca zapisuje się automatycznie, a poprawki AI idą przez serwer.</p>
-    <label>Adres serwera<input id="lApi" placeholder="https://visiobible-konwerter.….workers.dev" autocomplete="url"></label>
+    <label id="lApiBox" class="hidden">Adres serwera<input id="lApi" placeholder="https://visiobible-konwerter.….workers.dev" autocomplete="url"></label>
+    <label>Użytkownik<input id="lUser" autocomplete="username" autocapitalize="none"></label>
     <label>Hasło<input id="lPass" type="password" autocomplete="current-password"></label>
     <div class="err" id="lErr"></div>
     <div class="row"><button class="pri" type="submit" id="lGo">Zaloguj</button><button type="button" id="lLocal">Pracuj bez logowania</button></div>

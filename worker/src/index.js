@@ -1,12 +1,12 @@
 // Cloudflare Worker konwertera: logowanie hasłem, zapis pracy w KV, AI (Gemini) z kluczem po stronie serwera.
 //
-// Sekrety (wrangler secret / GitHub Actions): APP_PASSWORD, GEMINI_API_KEY, opcjonalnie SESSION_SECRET
+// Sekrety (wrangler secret / GitHub Actions): APP_USER, APP_PASSWORD, GEMINI_API_KEY, opcjonalnie SESSION_SECRET
 // Zmienne (wrangler.toml): ALLOWED_ORIGINS, GEMINI_MODEL, AI_DAILY_LIMIT
 // KV: STORE
 //
 // API (wszystko poza /login wymaga nagłówka Authorization: Bearer <token>):
-//   POST   /login            {password}            → {token, expires}
-//   GET    /me                                      → {ok, ai:{used,limit}}
+//   POST   /login            {user, password}      → {token, expires, user}
+//   GET    /me                                      → {ok, user, ai:{used,limit}}
 //   GET    /books                                   → [{key, size, updated}]
 //   GET    /books/:key                              → bajty (gzip JSON śpiewnika, tak jak zapisała strona)
 //   PUT    /books/:key       bajty                  → {ok, updated}
@@ -57,7 +57,7 @@ async function route(req, env) {
 
   await auth(req, env);
 
-  if (path === '/me') return json({ ok: true, ai: await aiUsage(env) });
+  if (path === '/me') return json({ ok: true, user: env.APP_USER || '', ai: await aiUsage(env) });
   if (path === '/books' && req.method === 'GET') {
     const list = await env.STORE.list({ prefix: 'book:' });
     return json(list.keys.map(k => ({ key: decodeURIComponent(k.name.slice(5)), ...(k.metadata || {}) })));
@@ -106,13 +106,15 @@ async function login(req, env) {
   if (fails >= 10) throw fail(429, 'Za dużo nieudanych prób. Spróbuj za godzinę.');
   let body = {};
   try { body = await req.json(); } catch { /* puste */ }
-  if (!(await safeEqual(body.password || '', env.APP_PASSWORD))) {
+  const userOk = !env.APP_USER || String(body.user || '').trim().toLowerCase() === env.APP_USER.trim().toLowerCase();
+  const passOk = await safeEqual(body.password || '', env.APP_PASSWORD);
+  if (!userOk || !passOk) {
     await env.STORE.put(lockKey, String(fails + 1), { expirationTtl: 3600 });
-    throw fail(401, 'Nieprawidłowe hasło');
+    throw fail(401, 'Nieprawidłowy użytkownik lub hasło');
   }
   const exp = Date.now() + TOKEN_DAYS * 864e5;
   const payload = 'v1.' + exp;
-  return json({ token: payload + '.' + await hmac(secretOf(env), payload), expires: exp });
+  return json({ token: payload + '.' + await hmac(secretOf(env), payload), expires: exp, user: env.APP_USER || '' });
 }
 
 async function auth(req, env) {

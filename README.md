@@ -36,6 +36,7 @@ Repozytorium → **Settings → Secrets and variables → Actions → New reposi
 |---|---|
 | `CLOUDFLARE_API_TOKEN` | token z kroku 1 |
 | `CLOUDFLARE_ACCOUNT_ID` | Account ID |
+| `APP_USER` | nazwa użytkownika do logowania na stronie |
 | `APP_PASSWORD` | hasło do logowania na stronie |
 | `GEMINI_API_KEY` | klucz Gemini (opcjonalny, bez niego AI jest wyłączone) |
 

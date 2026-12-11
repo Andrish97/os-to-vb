@@ -48,17 +48,22 @@ window.addEventListener('beforeunload', e => { if (dirty.size && State.online) {
 /* ---------- logowanie ---------- */
 function showLogin(show) {
   $('login').classList.toggle('hidden', !show);
-  if (show) { $('lApi').value = api.base; ($('lApi').value ? $('lPass') : $('lApi')).focus(); }
+  if (show) {
+    $('lApiBox').classList.toggle('hidden', !!window.VB_CONFIG?.api);
+    $('lApi').value = api.base; $('lUser').value = api.user;
+    (!api.base ? $('lApi') : $('lUser').value ? $('lPass') : $('lUser')).focus();
+  }
 }
 function setOnline(on) {
   State.online = on;
-  $('bAuth').textContent = on ? 'Wyloguj' : 'Zaloguj';
+  $('bAuth').textContent = on ? `Wyloguj${api.user ? ' (' + api.user + ')' : ''}` : 'Zaloguj';
   if (!on) setSave(State.books.length ? 'Praca nie jest zapisywana – zaloguj się' : '', 'dirty');
 }
 $('loginForm').addEventListener('submit', async e => {
   e.preventDefault(); $('lErr').textContent = ''; $('lGo').disabled = true;
   try {
-    api.base = $('lApi').value; await api.login($('lPass').value);
+    if (!window.VB_CONFIG?.api) api.base = $('lApi').value;
+    await api.login($('lUser').value.trim(), $('lPass').value);
     $('lPass').value = ''; showLogin(false); await start();
   } catch (err) { $('lErr').textContent = err.message; }
   finally { $('lGo').disabled = false; }

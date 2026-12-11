@@ -48,10 +48,11 @@ jobs:
 
       - name: Sekrety Workera
         env:
+          APP_USER: ${{ secrets.APP_USER }}
           APP_PASSWORD: ${{ secrets.APP_PASSWORD }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
-          for v in APP_PASSWORD GEMINI_API_KEY; do
+          for v in APP_USER APP_PASSWORD GEMINI_API_KEY; do
             if [ -n "${!v}" ]; then printf '%s' "${!v}" | npx --yes wrangler@4 secret put "$v"; else echo "::warning::Sekret $v nie jest ustawiony w GitHubie – pomijam"; fi
           done
 

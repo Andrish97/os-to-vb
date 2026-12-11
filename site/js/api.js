@@ -5,12 +5,13 @@ const LS = {
 };
 
 export const api = {
-  get base() { return (LS.get('vbApi') || window.VB_CONFIG?.api || '').replace(/\/+$/, ''); },
+  get base() { return (window.VB_CONFIG?.api || LS.get('vbApi') || '').replace(/\/+$/, ''); },
   set base(v) { LS.set('vbApi', v ? v.trim() : null); },
   get token() {
     const t = LS.get('vbToken'); const exp = +LS.get('vbTokenExp') || 0;
     return t && exp > Date.now() ? t : null;
   },
+  get user() { return LS.get('vbUser') || ''; },
   logout() { LS.set('vbToken', null); LS.set('vbTokenExp', null); },
 
   async req(path, opt = {}) {
@@ -28,10 +29,10 @@ export const api = {
     }
     return r;
   },
-  async login(password) {
-    const r = await this.req('/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }) });
+  async login(user, password) {
+    const r = await this.req('/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user, password }) });
     const j = await r.json();
-    LS.set('vbToken', j.token); LS.set('vbTokenExp', String(j.expires));
+    LS.set('vbToken', j.token); LS.set('vbTokenExp', String(j.expires)); LS.set('vbUser', j.user || user);
   },
   async me() { return (await this.req('/me')).json(); },
   async list() { return (await this.req('/books')).json(); },
