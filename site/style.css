@@ -85,3 +85,4 @@ code{background:#0e1013;border:1px solid var(--line);border-radius:4px;padding:0
 .ex b{color:var(--acc)}
 @media(max-width:600px){.ex{grid-template-columns:1fr}.ex b{transform:rotate(90deg);justify-self:start}}
 button.bad{border-color:#7a2c2c;color:#ffb3b3}button.bad:hover{background:#3b1717;border-color:var(--bad)}
+.aibox{background:#16283d;border:1px solid #2b4a6e;border-radius:8px;padding:8px 10px;margin:8px 0;font-size:14px}

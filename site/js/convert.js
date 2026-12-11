@@ -7,7 +7,8 @@ export const CODES = {
   unused: 'Część pominięta w kolejności', split: 'Automatyczny podział wersów', notag: 'Tekst bez znacznika',
   multi: 'Wiele zwrotek w jednej części', dup: 'Powtórzony znacznik', empty: 'Pusta pieśń', dupt: 'Powtórzony tytuł',
   numx: 'Różne numery', title: 'Tytuł z pierwszego wersu', numt: 'Liczba w tytule',
-  nosong: 'Nie wygląda na pieśń', simt: 'Podobny tytuł', samet: 'Ten sam tekst co inna pieśń', ai: 'Poprawione przez AI', bi: 'Pieśń dwujęzyczna – sprawdź podział',
+  nosong: 'Nie wygląda na pieśń', simt: 'Podobny tytuł', samet: 'Ten sam tekst co inna pieśń',
+  'ai-przenies': 'AI: przenieść do „Inne”', 'ai-usun': 'AI: usunąć', 'ai-duplikat': 'AI: duplikat', 'ai-podziel': 'AI: kilka pieśni w jednej', 'ai-popraw': 'AI: zepsuty układ', ai: 'Poprawione przez AI', bi: 'Pieśń dwujęzyczna – sprawdź podział',
 };
 export const DEFAULTS = { num: true, order: true, split: true, max: 50, long: 70, noAuthor: false, sort: 'num', bi: true, sep: 'blank', rep: true, repStyle: 'slash', repCustom: '/{tekst}/ x{n}' };
 export const SEP_LINE = '――――――――';

@@ -264,6 +264,85 @@ function removeSongs(list) {
   if (del.has(State.sel)) State.sel = null;
   markDirty(b); dupTitles(); renderFilters(); renderList(); renderBooks(); renderDetail();
 }
+const INNE = 'Inne';
+function bookFor(name) {
+  let b = State.books.find(x => x.key === name || x.name === name);
+  if (!b) { b = { key: name, name: name === INNE ? 'Ogłoszenia i inne' : name, short: name === INNE ? 'Inne' : name.slice(0, 16), on: true, songs: [], removed: [] }; State.books.push(b); }
+  return b;
+}
+function moveSongs(list, target) {
+  const from = curBook(); if (!from || !list.length) return;
+  const to = bookFor(target); if (to === from) return;
+  const mv = new Set(list);
+  from.removed = [...new Set([...(from.removed || []), ...list.map(s => s.path)])];
+  from.songs = from.songs.filter(s => !mv.has(s));
+  for (const s of list) { s.warns = s.warns.filter(w => !w.code.startsWith('ai-')); if (s.ai) s.ai.done = true; s.accepted = true; to.songs.push(s); bookOfSong.set(s, to); }
+  if (mv.has(State.sel)) State.sel = null;
+  markDirty(from); markDirty(to); refresh();
+}
+async function splitSong(s) {
+  const b = bookOfSong.get(s); const o = await api.split(s); const op = opts();
+  const news = o.songs.map((x, i) => ({ id: ++uid, path: `${s.path}#${i + 1}`, file: s.file, src: s.src, title: x.title, num: x.number || '', author: s.author,
+    chunks: op.rep ? x.chunks.map(c => ({ ...c, text: normRepeats(c.text.split('\n'), op.repStyle, op.repCustom).join('\n') })) : x.chunks,
+    warns: [{ code: 'ai', msg: `Wydzielone przez AI z pozycji „${s.title}” – sprawdź` }], raw: s.raw, pres: '', skip: false, accepted: false, edited: true }));
+  const i = b.songs.indexOf(s);
+  b.songs.splice(i, 1, ...news); b.removed = [...new Set([...(b.removed || []), s.path])];
+  for (const n of news) bookOfSong.set(n, b);
+  if (State.sel === s) State.sel = news[0];
+  markDirty(b);
+}
+const AI_ACT = { przenies: 'przenieść do śpiewnika „Ogłoszenia i inne”', usun: 'usunąć', duplikat: 'usunąć jako duplikat', podziel: 'rozdzielić na osobne pieśni', popraw: 'poprawić układ (AI)' };
+const KIND = { piesn: 'pieśń', ogloszenie: 'ogłoszenie', odliczanie: 'odliczanie / slajd', czytanie: 'czytanie', modlitwa: 'modlitwa / liturgia', smiec: 'śmieć / test' };
+const pendingAi = s => s.ai && s.ai.action !== 'zostaw' && !s.ai.done && !s.ai.dismissed;
+async function applyAi(s) {
+  const a = s.ai.action;
+  if (a === 'przenies') moveSongs([s], INNE);
+  else if (a === 'usun' || a === 'duplikat') removeSongs([s]);
+  else if (a === 'popraw') { await aiFix(s); s.ai.done = true; s.warns = s.warns.filter(w => !w.code.startsWith('ai-')); }
+  else if (a === 'podziel') { await splitSong(s); }
+}
+async function runTriage() {
+  const b = curBook(); if (!b) return;
+  if (!State.online) { $('aiInfo').textContent = 'Zaloguj się, aby używać AI.'; return; }
+  const norm = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  const list = b.songs.slice().sort((x, y) => norm(x.title).localeCompare(norm(y.title)));   // podobne tytuły w jednej partii
+  const batches = []; for (let i = 0; i < list.length; i += 100) batches.push(list.slice(i, i + 100));
+  if (!confirm(`AI przejrzy ${list.length} pozycji w śpiewniku „${b.name}” (${batches.length} wywołań AI). Propozycje trafią do akceptacji – nic nie zmieni się samo. Kontynuować?`)) return;
+  State.stop = false; $('bAiStop').classList.remove('hidden'); $('bTriage').disabled = true;
+  const byId = new Map(list.map(s => [String(s.id), s])); let n = 0, found = 0;
+  try {
+    for (const batch of batches) {
+      if (State.stop) break;
+      $('aiInfo').textContent = `Porządkowanie: partia ${n + 1}/${batches.length}…`;
+      const items = batch.map(s => ({ id: String(s.id), title: s.title, num: s.num, parts: s.chunks.length, chars: s.chunks.reduce((a, c) => a + c.text.length, 0),
+        head: s.chunks.map(c => c.text).join(' / ').slice(0, 300) }));
+      const r = await api.triage(b.name, items);
+      for (const x of r.items) {
+        const s = byId.get(x.id); if (!s) continue;
+        s.warns = s.warns.filter(w => !w.code.startsWith('ai-'));
+        s.ai = { kind: x.kind, action: x.action, reason: x.reason, dupOf: x.dupOf ? byId.get(x.dupOf)?.title || '' : '' };
+        if (x.action !== 'zostaw') {
+          found++; s.accepted = false;
+          s.warns.push({ code: 'ai-' + x.action, msg: `AI: ${KIND[x.kind] || x.kind} – proponuje ${AI_ACT[x.action]}${s.ai.dupOf ? ` (duplikat „${s.ai.dupOf}”)` : ''}${x.reason ? ': ' + x.reason : ''}` });
+        }
+      }
+      n++; markDirty(b); renderFilters(); renderList();
+    }
+    $('aiInfo').textContent = `Porządkowanie: przejrzano ${n}/${batches.length} partii, propozycji: ${found}. Wybierz w filtrze typ „AI: …”, żeby je przejrzeć.`;
+  } catch (e) { $('aiInfo').textContent = 'Porządkowanie przerwane: ' + e.message; }
+  finally { $('bAiStop').classList.add('hidden'); $('bTriage').disabled = false; refresh(); }
+}
+$('bTriage').addEventListener('click', runTriage);
+$('bAiApply').addEventListener('click', async () => {
+  const v = visible().filter(pendingAi); if (!v.length) { $('aiInfo').textContent = 'Na liście nie ma propozycji AI do wykonania.'; return; }
+  const cnt = {}; for (const s of v) cnt[s.ai.action] = (cnt[s.ai.action] || 0) + 1;
+  if (!confirm('Wykonać propozycje AI?\n' + Object.entries(cnt).map(([a, n]) => `• ${AI_ACT[a]}: ${n}`).join('\n'))) return;
+  let done = 0, err = 0;
+  for (const s of v) { try { await applyAi(s); done++; } catch { err++; } $('aiInfo').textContent = `Wykonuję propozycje AI: ${done + err}/${v.length}`; }
+  $('aiInfo').textContent = `Wykonano ${done} propozycji AI${err ? `, błędy: ${err}` : ''}.`;
+  refresh();
+});
+
 $('bDelVis').addEventListener('click', () => {
   const v = visible(); if (!v.length) return;
   if (confirm(`Usunąć ${v.length} pieśni widocznych na liście? Nie trafią do pliku .vbm i nie wrócą przy ponownym wczytaniu.`)) removeSongs(v);
@@ -281,12 +360,15 @@ function renderDetail() {
     <input id="eTitle" value="${esc(s.title)}" style="flex:1" aria-label="Tytuł">
     <input id="eAuth" value="${esc(s.author)}" placeholder="autor / źródło" style="width:180px" aria-label="Autor">
   </div>
+  ${pendingAi(s) ? `<div class="aibox"><b>Propozycja AI:</b> ${esc(KIND[s.ai.kind] || s.ai.kind)} – ${esc(AI_ACT[s.ai.action])}${s.ai.dupOf ? ` (duplikat „${esc(s.ai.dupOf)}”)` : ''}${s.ai.reason ? `<br><span class="mut">${esc(s.ai.reason)}</span>` : ''}
+    <div class="row" style="margin-top:6px"><button class="pri" id="eAiDo">Wykonaj</button><button id="eAiNo">Odrzuć propozycję</button></div></div>` : ''}
   ${s.warns.length ? `<div class="warnbox"><b>Ostrzeżenia</b><ul style="margin:4px 0 0;padding-left:18px">${s.warns.map(w => `<li>${esc(w.msg)}</li>`).join('')}</ul></div>` : ''}
   <div class="row" style="margin:8px 0">
     <button class="ok" id="eAcc">${s.accepted ? '✓ Zaakceptowano' : 'Zaakceptuj'}</button>
     <button id="eNext">Zaakceptuj i następna</button>
     <button id="eAi" ${State.online ? '' : 'disabled title="Zaloguj się, aby używać AI"'}>Popraw z AI</button>
     <button id="eReset">Przywróć automatyczny</button>
+    <select id="eMove" aria-label="Przenieś do śpiewnika"><option value="">Przenieś do…</option>${State.books.filter(b => b !== bookOfSong.get(s)).map(b => `<option value="${esc(b.key)}">${esc(b.name)}</option>`).join('')}<option value="__new">＋ nowy śpiewnik…</option></select>
     <button id="eDel" class="bad">Usuń pieśń</button>
   </div>
   <div class="two">
@@ -316,11 +398,19 @@ $('detail').addEventListener('input', e => {
   edited(s);
   const acc = $('eAcc'); if (acc) acc.textContent = 'Zaakceptuj';
 });
-$('detail').addEventListener('change', e => { if (e.target.dataset.ct !== undefined || e.target.dataset.cn !== undefined || e.target.id === 'eTitle') renderList(); });
+function alertDetail(msg) { $('detail').insertAdjacentHTML('afterbegin', `<div class="warnbox" style="border-color:#7a2c2c;background:#2a1414">${esc(msg)}</div>`); }
+$('detail').addEventListener('change', e => {
+  if (e.target.id === 'eMove' && e.target.value) {
+    let target = e.target.value;
+    if (target === '__new') { target = (prompt('Nazwa nowego śpiewnika:') || '').trim(); if (!target) { e.target.value = ''; return; } }
+    moveSongs([State.sel], target); return;
+  } if (e.target.dataset.ct !== undefined || e.target.dataset.cn !== undefined || e.target.id === 'eTitle') renderList(); });
 $('detail').addEventListener('click', async e => {
   const s = State.sel, t = e.target; if (!s || t.tagName !== 'BUTTON') return;
   const c = s.chunks, b = bookOfSong.get(s);
   const mv = (i, j) => { if (j >= 0 && j < c.length) [c[i], c[j]] = [c[j], c[i]]; };
+  if (t.id === 'eAiNo') { s.ai.dismissed = true; s.warns = s.warns.filter(w => !w.code.startsWith('ai-')); markDirty(b); renderList(); renderBooks(); renderDetail(); return; }
+  if (t.id === 'eAiDo') { t.disabled = true; t.textContent = 'Wykonuję…'; try { await applyAi(s); } catch (err) { alertDetail(err.message); return; } refresh(); return; }
   if (t.id === 'eDel') { if (confirm(`Usunąć pieśń „${s.title}”? Nie trafi do pliku .vbm i nie wróci przy ponownym wczytaniu.`)) removeSongs([s]); return; }
   if (t.id === 'eAcc' || t.id === 'eNext') {
     s.accepted = true; markDirty(b);

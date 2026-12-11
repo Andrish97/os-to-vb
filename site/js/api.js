@@ -46,6 +46,15 @@ export const api = {
     return (await this.req('/books/' + encodeURIComponent(key), { method: 'PUT', body: gz })).json();
   },
   async remove(key) { await this.req('/books/' + encodeURIComponent(key), { method: 'DELETE' }); },
+  async triage(book, items) {
+    const r = await this.req('/triage', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ book, items }) });
+    return r.json();
+  },
+  async split(song) {
+    const r = await this.req('/split', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: song.title, num: song.num, pres: song.pres, raw: song.raw }) });
+    return r.json();
+  },
   async ai(song, o = {}) {
     const r = await this.req('/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ title: song.title, num: song.num, pres: song.pres, raw: song.raw, bi: !!o.bi, sep: o.sep === 'line' ? 'line' : 'blank' }) });
