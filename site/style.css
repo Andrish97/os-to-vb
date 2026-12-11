@@ -54,3 +54,11 @@ pre.raw{background:#0e1013;border:1px solid var(--line);border-radius:8px;paddin
 .err{color:var(--bad);font-size:13px;min-height:1em}
 .save{font-size:13px;color:var(--mut);margin-left:auto}
 .save.dirty{color:var(--warn)}.save.ok{color:var(--ok)}.save.bad{color:var(--bad)}
+.help details{border-top:1px solid var(--line);padding:6px 0}.help details:first-child{border-top:0}
+.help summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px}
+.help summary::-webkit-details-marker{display:none}
+.help summary::before{content:"▸";color:var(--mut);transition:transform .15s}
+.help details[open] summary::before{transform:rotate(90deg)}
+.help summary h2{display:inline;margin:0}
+.help li{margin:4px 0}.help ol,.help ul{padding-left:20px;margin:10px 0}
+code{background:#0e1013;border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:13px}

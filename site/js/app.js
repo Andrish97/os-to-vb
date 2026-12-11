@@ -365,4 +365,7 @@ dz.addEventListener('drop', async e => {
 $('oSort').addEventListener('change', renderBooks);
 $('bRecalc').addEventListener('click', () => { if (State.books.length) recalc(); });
 
+// instrukcja otwarta przy pierwszej wizycie
+try { if (!localStorage.getItem('vbHelpSeen')) { $('dHelp').open = true; localStorage.setItem('vbHelpSeen', '1'); } } catch { /* brak */ }
+
 start();

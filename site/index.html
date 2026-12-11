@@ -30,6 +30,46 @@
 </header>
 <main>
 
+<section class="card help" id="sHelp">
+  <details id="dHelp">
+    <summary><h2>Instrukcja</h2></summary>
+    <ol>
+      <li><b>Zaloguj się</b> nazwą użytkownika i hasłem. Bez logowania konwerter też działa, ale nie zapisuje pracy i nie ma AI.</li>
+      <li><b>Wczytaj pieśni</b>: najlepiej przyciskiem „Wybierz folder” wskaż folder <code>Songs</code> z OpenSonga. Każdy podfolder stanie się osobnym śpiewnikiem.</li>
+      <li><b>Sprawdź zasady konwersji</b> (sekcja 2). Zmiana opcji przelicza od razu wszystkie niezaakceptowane pieśni.</li>
+      <li><b>Nazwij śpiewniki</b> w tabeli (sekcja 3): pełna nazwa i krótka nazwa pokażą się w Visio Bible.</li>
+      <li><b>Przejrzyj ostrzeżenia</b> (sekcja 4). Lista pokazuje pieśni do akceptacji. Po kliknięciu widzisz oryginał z OpenSonga, części po konwersji i podgląd slajdów. Możesz poprawić tytuł, numer, nazwy i tekst części, przestawić je, powtórzyć albo usunąć.</li>
+      <li><b>Akceptuj</b>: „Zaakceptuj i następna” przeprowadzi cię po kolei przez wszystkie. Filtrem typu ostrzeżenia możesz wybrać np. wszystkie „Automatyczny podział wersów” i zaakceptować je hurtem przyciskiem „Akceptuj widoczne”.</li>
+      <li><b>AI</b>: przy trudnej pieśni kliknij „Popraw z AI” albo „AI dla widocznych”. Wynik AI zawsze trzeba jeszcze zaakceptować.</li>
+      <li><b>Pobierz</b> pliki .vbm (pojedynczo albo wszystkie w ZIP), wrzuć je do folderu <code>Modules</code> programu Visio Bible i dodaj w programie do listy modułów.</li>
+    </ol>
+    <p class="mut">Praca zapisuje się sama kilka sekund po każdej zmianie (stan widać w prawym górnym rogu). Ponowne wczytanie tego samego śpiewnika zachowuje pieśni zaakceptowane i poprawione ręcznie.</p>
+  </details>
+  <details>
+    <summary><h2>Jak konwerter rozumie pliki OpenSong</h2></summary>
+    <ul>
+      <li><b>Części:</b> <code>[V1]</code> lub <code>[1]</code> → Zwrotka 1, <code>[C]</code>, <code>[c]</code>, <code>[R]</code> → Refren, <code>[B]</code> → Most, <code>[P]</code> → Solo, <code>[I]</code> → Wejście, <code>[T]</code>, <code>[E]</code> → Zakończenie. <code>[V1/2]</code> to dalszy ciąg Zwrotki 1 na osobnym slajdzie. Błędne znaczniki typu <code>[CCCV1]</code> są czytane po ostatniej literze (tu: Zwrotka 1) – z ostrzeżeniem.</li>
+      <li><b>Kolejność</b> pochodzi z pola „presentation” (np. <code>1 C 2 C</code>); refren powtarza się tyle razy, ile w kolejności. Jeśli kolejność wskazuje nieistniejącą część, używana jest nieużyta część tego samego typu (np. literówka V2 zamiast V3). Bez kolejności: zwrotka, refren, zwrotka, refren…</li>
+      <li><b>Czyszczenie:</b> znikają akordy (wiersze od kropki), komentarze (od średnika), etykiety „Ref.:”. <code>|</code> to nowy wers, <code>||</code> nowy slajd. Linie typu <code>[:tekst:]</code> i oznaczenia <code>/…/ x2</code> zostają w tekście.</li>
+      <li><b>Numer pieśni:</b> numer z końca lub początku tytułu („Boże Ojcze 209”, „223. Bez zasług…”) przechodzi do „numeru w wydaniu”. „Psalm 23” czy „cz. 2” zostają w tytule.</li>
+      <li><b>Podział wersów:</b> część zapisana jedną długą linijką albo z bardzo długimi wersami jest dzielona po przecinku/kropce, za którymi stoi wielka litera (tak zaczyna się nowy wers w polskich pieśniach). Tekst połamany w środku zdań jest najpierw sklejany. Progi długości ustawisz w sekcji 2.</li>
+      <li><b>Autor:</b> pole „author” (albo „copyright”) trafia do pola autora w Visio Bible.</li>
+      <li>Każda decyzja, której konwerter nie jest pewien, kończy się <b>ostrzeżeniem do akceptacji</b>.</li>
+    </ul>
+  </details>
+  <details>
+    <summary><h2>Warunki korzystania i dane</h2></summary>
+    <ul>
+      <li>Narzędzie jest prywatne – dostęp ma tylko osoba z kontem. Konto zakłada administrator; nie ma publicznej rejestracji.</li>
+      <li><b>Zapisywane dane:</b> treść wczytanych pieśni, twoje poprawki i stan akceptacji. Są przechowywane na serwerze Cloudflare (KV) przypisanym do tego narzędzia i nie są nikomu udostępniane. Śpiewnik usuniesz z serwera przyciskiem ✕ w tabeli.</li>
+      <li><b>AI:</b> po kliknięciu „Popraw z AI” tytuł i tekst pieśni są wysyłane do Google Gemini w celu przygotowania układu. Bez kliknięcia nic nie trafia do AI. Obowiązuje dzienny limit wywołań.</li>
+      <li><b>Prawa autorskie:</b> teksty pieśni mogą być chronione. Konwertuj tylko śpiewniki, z których twoja wspólnota ma prawo korzystać (np. na licencji CCLI lub za zgodą wydawcy), i używaj wyników wyłącznie do wyświetlania podczas spotkań.</li>
+      <li>Konwerter działa automatycznie i może się mylić – przed użyciem na nabożeństwie sprawdź pieśni. Narzędzie jest dostarczane „tak jak jest”, bez gwarancji.</li>
+      <li>Po 10 nieudanych próbach logowania z jednego adresu logowanie jest blokowane na godzinę.</li>
+    </ul>
+  </details>
+</section>
+
 <section class="card" id="sLoad">
   <h2>1. Wczytaj pieśni</h2>
   <div class="drop" id="drop">
