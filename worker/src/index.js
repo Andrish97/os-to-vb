@@ -145,7 +145,8 @@ async function ai(req, env) {
   const use = await aiUsage(env);
   if (use.used >= use.limit) throw fail(429, `Wyczerpano dzienny limit AI (${use.limit})`);
   const s = await req.json();
-  const text = `${PROMPT}\nTytuł: ${s.title || ''}\nNumer: ${s.num || ''}\npresentation: ${s.pres || '(brak)'}\nTekst:\n${String(s.raw || '').slice(0, 20000)}`;
+  const biRule = s.bi ? `\n- Jeśli pieśń ma tekst polski i angielski, każda część zawiera oba języki: najpierw wersy polskie, potem ${s.sep === 'line' ? 'wiersz "――――――――"' : 'jedna pusta linia'}, potem wersy angielskie tej samej części.` : '';
+  const text = `${PROMPT}${biRule}\nTytuł: ${s.title || ''}\nNumer: ${s.num || ''}\npresentation: ${s.pres || '(brak)'}\nTekst:\n${String(s.raw || '').slice(0, 20000)}`;
   const model = env.GEMINI_MODEL || 'gemini-2.5-flash';
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
     method: 'POST',

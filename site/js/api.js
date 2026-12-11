@@ -46,9 +46,9 @@ export const api = {
     return (await this.req('/books/' + encodeURIComponent(key), { method: 'PUT', body: gz })).json();
   },
   async remove(key) { await this.req('/books/' + encodeURIComponent(key), { method: 'DELETE' }); },
-  async ai(song) {
+  async ai(song, o = {}) {
     const r = await this.req('/ai', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title: song.title, num: song.num, pres: song.pres, raw: song.raw }) });
+      body: JSON.stringify({ title: song.title, num: song.num, pres: song.pres, raw: song.raw, bi: !!o.bi, sep: o.sep === 'line' ? 'line' : 'blank' }) });
     return r.json();
   },
 };

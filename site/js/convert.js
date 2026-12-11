@@ -6,9 +6,10 @@ export const CODES = {
   tag: 'Nietypowy znacznik części', order: 'Kolejność ułożona automatycznie', miss: 'Brak części z kolejności',
   unused: 'Część pominięta w kolejności', split: 'Automatyczny podział wersów', notag: 'Tekst bez znacznika',
   multi: 'Wiele zwrotek w jednej części', dup: 'Powtórzony znacznik', empty: 'Pusta pieśń', dupt: 'Powtórzony tytuł',
-  numx: 'Różne numery', ai: 'Poprawione przez AI',
+  numx: 'Różne numery', ai: 'Poprawione przez AI', bi: 'Pieśń dwujęzyczna – sprawdź podział',
 };
-export const DEFAULTS = { num: true, order: true, split: true, max: 50, long: 70, noAuthor: false, sort: 'num' };
+export const DEFAULTS = { num: true, order: true, split: true, max: 50, long: 70, noAuthor: false, sort: 'num', bi: true, sep: 'blank' };
+export const SEP_LINE = '――――――――';
 
 export function normTag(raw) {
   const t = raw.trim();
@@ -57,6 +58,74 @@ export function smartLines(lines, o) {
     } else res.push(line);
   }
   return { lines: res, changed };
+}
+
+/* ---------- języki (polski / angielski) ---------- */
+const PL_WORDS = new Set('w z na nie się jest ty ci cię cie twój twoja twoje twa twe twym mój moja moje mym mnie nas nam że jak bóg boże pan panie panu jezus jezu jezusa dla od chcę chce chwała chwałę wielbię wielbić serce serca duch duchu święty życie zawsze wszystko jesteś tak już tylko tobie ciebie tobą przed oto wciąż tu dziś'.split(' '));
+const EN_WORDS = new Set('the and you your my is are will of for with all lord god jesus love praise holy we our be it this that he his who what there sing heart grace how great name forever king worthy lift never always here now through only they she her them was were can'.split(' '));
+export function langOf(line) {
+  const t = line.toLowerCase();
+  let pl = (t.match(/[ąęćłńóśźż]/g) || []).length * 2, en = 0;
+  for (const w of t.match(/[\p{L}']+/gu) || []) { if (PL_WORDS.has(w)) pl++; if (EN_WORDS.has(w)) en++; }
+  if (/\b(th|wh)[a-z]/.test(t)) en++;
+  if (pl > en) return 'pl';
+  if ((en >= 2 && pl === 0) || (en >= 3 && en > 2 * pl)) return 'en';
+  return '?';
+}
+function stanzaLang(lines) {
+  const c = { pl: 0, en: 0 };
+  for (const l of lines) { const g = langOf(l); if (g !== '?') c[g]++; }
+  if (c.pl && c.en && Math.min(c.pl, c.en) >= Math.max(1, (c.pl + c.en) * 0.25)) return 'mix';
+  return c.pl > c.en ? 'pl' : c.en > c.pl ? 'en' : '?';
+}
+// Zwrotki jednej strony → strony z polskim u góry i angielskim pod separatorem
+function bilingual(stanzas, o, fmt, warn, ctx) {
+  const sep = o.sep === 'line' ? SEP_LINE : '';
+  const join = (pl, en) => [...fmt(pl), sep, ...fmt(en)];
+  const units = []; let interleaved = false;
+  for (const st of stanzas) {
+    const g = stanzaLang(st);
+    if (g === 'mix') {
+      const pl = [], en = []; let last = null; const lg = st.map(langOf);
+      for (let i = 0; i < st.length; i++) {
+        let x = lg[i] === '?' ? (last || lg.slice(i).find(v => v !== '?') || 'pl') : lg[i];
+        (x === 'pl' ? pl : en).push(st[i]); last = x;
+      }
+      const switches = lg.filter(v => v !== '?').reduce((a, v, i, arr) => a + (i && v !== arr[i - 1] ? 1 : 0), 0);
+      if (switches > 1) interleaved = true;
+      units.push({ g: 'pair', pl, en });
+    } else units.push({ g, lines: st });
+  }
+  // nieokreślone zwrotki (np. „Alleluja”) dziedziczą język poprzedniej
+  units.forEach((u, i) => { if (u.g === '?') u.g = (units.slice(0, i).reverse().find(x => x.g === 'pl' || x.g === 'en') || units.slice(i).find(x => x.g === 'pl' || x.g === 'en') || { g: 'pl' }).g; });
+  const pls = units.filter(u => u.g === 'pl'), ens = units.filter(u => u.g === 'en');
+  const hasPair = units.some(u => u.g === 'pair');
+  if (!hasPair && (!ens.length || !pls.length)) return [fmt(stanzas.flat())];   // jeden język – bez zmian
+  ctx.paired = true;
+  if (!ens.length || !pls.length) {
+    if (interleaved) warn('bi', 'Języki przeplatały się wers po wersie – ułożono polski, potem angielski');
+    return units.map(u => u.g === 'pair' ? join(u.pl, u.en) : fmt(u.lines));
+  }
+  const pages = [];
+  const alt = units.every((u, i) => u.g === 'pair' || (u.g === 'pl' ? units[i + 1]?.g === 'en' : units[i - 1]?.g === 'pl'));
+  if (alt) {
+    for (let i = 0; i < units.length; i++) {
+      const u = units[i];
+      if (u.g === 'pair') pages.push(join(u.pl, u.en));
+      else if (u.g === 'pl') { pages.push(join(u.lines, units[i + 1].lines)); i++; }
+    }
+  } else {
+    const pairs = units.filter(u => u.g === 'pair').map(u => join(u.pl, u.en));
+    const n = Math.max(pls.length, ens.length);
+    for (let i = 0; i < n; i++) {
+      if (pls[i] && ens[i]) pages.push(join(pls[i].lines, ens[i].lines));
+      else pages.push(fmt((pls[i] || ens[i]).lines));
+    }
+    pages.unshift(...pairs);
+    if (pls.length !== ens.length) warn('bi', `Polskich fragmentów jest ${pls.length}, angielskich ${ens.length} – sprawdź pary`);
+  }
+  if (interleaved) warn('bi', 'Języki przeplatały się wers po wersie – ułożono polski, potem angielski');
+  return pages;
 }
 
 const child = (root, name) => { for (const c of Array.from(root.childNodes)) if (c.nodeName === name) return c.textContent || ''; return ''; };
@@ -130,26 +199,46 @@ export function convert(file, o = DEFAULTS, env = {}) {
       warn('multi', `Część [${s.key}] zawiera ${digs.size} zwrotki – rozdzielono`);
     }
   }
-  // tekst: | nowa linia, || nowy slajd, etykiety „Ref.:” precz
+  // tekst: | nowa linia, || nowy slajd, etykiety „Ref.:” precz; puste linie dzielą zwrotki (tryb dwujęzyczny)
   let didSplit = false;
+  const biCtx = { paired: false };
+  // tryb dwujęzyczny tylko, gdy w pieśni naprawdę jest angielski (≥ 2 wersy i ≥ 20% tekstu)
+  const allLines = secs.flatMap(s => s.raw).filter(r => r.trim());
+  const enLines = allLines.filter(l => langOf(l) === 'en').length;
+  const useBi = o.bi && enLines >= 2 && enLines >= allLines.length * 0.2;
+  const fmt = p => { if (!o.split) return p; const r = smartLines(p, o); if (r.changed) didSplit = true; return r.lines; };
   for (const s of secs) {
-    const pages = [[]];
+    const pages = [[[]]];
     for (const r of s.raw) {
       const l = (r.startsWith(' ') ? r.slice(1) : r).replace(/_/g, '').replace(/\s+$/, '')
         .replace(/^\s*(ref(ren)?\.?\s*:|ref\.)\s*/i, '')
         .replace(/([a-ząćęłńóśźż][.!?])(?=\p{Lu})/gu, '$1 ');
+      if (!l.trim()) { const pg = pages[pages.length - 1]; if (pg[pg.length - 1].length) pg.push([]); continue; }
       l.split('||').forEach((g, gi) => {
-        if (gi > 0) pages.push([]);
-        for (const x of g.split('|')) { const y = x.trim(); if (y) pages[pages.length - 1].push(y); }
+        if (gi > 0) pages.push([[]]);
+        for (const x of g.split('|')) { const y = x.trim(); if (y) { const pg = pages[pages.length - 1]; pg[pg.length - 1].push(y); } }
       });
     }
-    s.pages = pages.filter(p => p.length).map(p => {
-      if (!o.split) return p;
-      const r = smartLines(p, o); if (r.changed) didSplit = true; return r.lines;
-    });
+    const pgs = pages.map(p => p.filter(st => st.length)).filter(p => p.length);
+    s.pages = useBi ? pgs.flatMap(p => bilingual(p, o, fmt, warn, biCtx)) : pgs.map(p => fmt(p.flat()));
   }
   if (didSplit) warn('split', 'Długie wersy podzielono automatycznie – sprawdź podział');
-  const live = secs.filter(s => s.pages.length);
+  let live = secs.filter(s => s.pages.length);
+  // jedna wielka część dwujęzyczna (cała pieśń w jednym bloku) → osobne części; powtarzający się fragment = refren
+  let exploded = false;
+  if (o.bi && biCtx.paired && live.length === 1 && live[0].pages.length > 1 && !pres.split(/[\s,]+/).filter(Boolean).slice(1).length) {
+    const key = p => p.join(' ').toLowerCase().replace(/[^\p{L}]+/gu, '');
+    const cnt = new Map(); for (const p of live[0].pages) cnt.set(key(p), (cnt.get(key(p)) || 0) + 1);
+    const ref = [...new Set(live[0].pages.map(key).filter(k => cnt.get(k) > 1))];
+    let v = 0;
+    live = live[0].pages.map((p, i) => {
+      const k = key(p), r = ref.indexOf(k);
+      return r >= 0 ? { key: 'C' + (ref.length > 1 ? r + 1 : ''), L: 'C', n: ref.length > 1 ? String(r + 1) : '', pages: [p] }
+        : { key: 'V' + (++v), L: 'V', n: String(v), pages: [p] };
+    });
+    exploded = true;
+    warn('bi', `Pieśń w jednym bloku podzielono na ${live.length} części${ref.length ? ' (powtarzający się fragment = refren)' : ''}`);
+  }
 
   const cnt = {};
   for (const s of live) (cnt[s.L] = cnt[s.L] || new Set()).add(s.n);
@@ -157,7 +246,8 @@ export function convert(file, o = DEFAULTS, env = {}) {
 
   // kolejność
   let order = [];
-  if (pres) {
+  if (exploded) order = live.slice();
+  else if (pres) {
     const miss = [];
     for (const tok of pres.split(/[\s,]+/).filter(Boolean)) {
       const t = normTag(tok);

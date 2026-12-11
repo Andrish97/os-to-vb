@@ -119,3 +119,31 @@ test('zapis .vbm', async () => {
   assert.equal(v.songs[0].chunks[0].text, 'a\r\nb\r\n');
   assert.deepEqual([...v.tail], [0, 0, 0, 0]);
 });
+
+test('dwujęzyczne: [V1] polski, pusta linia, angielski', () => {
+  const s = conv(song('Wielki Bóg', '[V1]\n Wielki jest nasz Bóg, śpiewajmy Mu\n Niech wywyższone będzie Jego imię\n\n How great is our God, sing with me\n How great is our God, and all will see\n[C]\n Jezus jest Panem\n\n Jesus is Lord\n[V2]\n Druga zwrotka po polsku, Ty jesteś Panem\n\n The second verse in English for the Lord', 'V1 C V2 C'));
+  assert.deepEqual(s.chunks.map(c => c.name), ['Zwrotka 1', 'Refren', 'Zwrotka 2', 'Refren']);
+  assert.equal(s.chunks[0].text, 'Wielki jest nasz Bóg, śpiewajmy Mu\nNiech wywyższone będzie Jego imię\n\nHow great is our God, sing with me\nHow great is our God, and all will see');
+  assert.equal(s.chunks[1].text, 'Jezus jest Panem\n\nJesus is Lord');
+  const line = conv(song('X', '[V1]\n Jezus jest Panem\n\n Jesus is Lord\n[V2]\n Ty jesteś Królem\n\n You are the King'), { sep: 'line' });
+  assert.equal(line.chunks[0].text, 'Jezus jest Panem\n――――――――\nJesus is Lord');
+});
+
+test('dwujęzyczne: cała pieśń w jednym bloku → części, powtórka = refren', () => {
+  const s = conv(song('X', '[V1]\n Zwrotka pierwsza, Ty jesteś mój\n\n First verse, you are my Lord\n\n Refren dla Ciebie Panie\n\n Chorus for you Lord\n\n Zwrotka druga, wielbię Cię\n\n Second verse, I praise you\n\n Refren dla Ciebie Panie\n\n Chorus for you Lord'));
+  assert.deepEqual(s.chunks.map(c => c.name), ['Zwrotka 1', 'Refren', 'Zwrotka 2', 'Refren']);
+  assert.ok(s.warns.some(w => w.code === 'bi'));
+});
+
+test('jednojęzyczna część z pustymi liniami zostaje jednym slajdem', () => {
+  const s = conv(song('X', '[V1]\n Pierwsza linia, Panie\n\n Druga linia dla Ciebie'));
+  assert.equal(s.chunks.length, 1);
+  assert.equal(s.chunks[0].text, 'Pierwsza linia, Panie\nDruga linia dla Ciebie');
+});
+
+test('wykrywanie języka', async () => {
+  const { langOf } = await import('../site/js/convert.js');
+  assert.equal(langOf('Wielki jest nasz Bóg'), 'pl');
+  assert.equal(langOf('How great is our God'), 'en');
+  assert.equal(langOf('Alleluja'), '?');
+});

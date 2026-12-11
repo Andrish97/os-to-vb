@@ -53,6 +53,7 @@
       <li><b>Czyszczenie:</b> znikają akordy (wiersze od kropki), komentarze (od średnika), etykiety „Ref.:”. <code>|</code> to nowy wers, <code>||</code> nowy slajd. Linie typu <code>[:tekst:]</code> i oznaczenia <code>/…/ x2</code> zostają w tekście.</li>
       <li><b>Numer pieśni:</b> numer z końca lub początku tytułu („Boże Ojcze 209”, „223. Bez zasług…”) przechodzi do „numeru w wydaniu”. „Psalm 23” czy „cz. 2” zostają w tytule.</li>
       <li><b>Podział wersów:</b> część zapisana jedną długą linijką albo z bardzo długimi wersami jest dzielona po przecinku/kropce, za którymi stoi wielka litera (tak zaczyna się nowy wers w polskich pieśniach). Tekst połamany w środku zdań jest najpierw sklejany. Progi długości ustawisz w sekcji 2.</li>
+      <li><b>Pieśni dwujęzyczne (polski + angielski):</b> w każdej części polskie wersy idą u góry, angielskie pod nimi, rozdzielone pustą linijką albo linią (do wyboru w sekcji 2). Język rozpoznawany jest po polskich znakach i typowych słowach; pieśń przechodzi w ten tryb tylko, gdy angielski tekst naprawdę w niej jest. Gdy cała pieśń siedzi w jednym bloku, zostaje podzielona na części, a powtarzający się fragment staje się refrenem – z ostrzeżeniem.</li>
       <li><b>Autor:</b> pole „author” (albo „copyright”) trafia do pola autora w Visio Bible.</li>
       <li>Każda decyzja, której konwerter nie jest pewien, kończy się <b>ostrzeżeniem do akceptacji</b>.</li>
     </ul>
@@ -93,6 +94,8 @@
     <label><input type="checkbox" id="oSplit" checked> Inteligentny podział długich wersów</label>
     <label>jedna linijka dłuższa niż <input type="number" id="oMax" value="50" min="20" max="200" style="width:70px"> znaków</label>
     <label>każdy wers dłuższy niż <input type="number" id="oLong" value="70" min="30" max="300" style="width:70px"> znaków</label>
+    <label><input type="checkbox" id="oBi" checked> Pieśni dwujęzyczne (polski + angielski): oba języki na jednym slajdzie, rozdzielone</label>
+    <select id="oSep" aria-label="Separator języków"><option value="blank">odstępem (pusta linijka)</option><option value="line">linią ――――</option></select>
     <label><input type="checkbox" id="oNoAuthor"> Pomiń autora</label>
     <label>Sortowanie <select id="oSort"><option value="num">numer, potem tytuł</option><option value="title">alfabetycznie</option><option value="file">jak w plikach</option></select></label>
     <button id="bRecalc">Przelicz ponownie</button>

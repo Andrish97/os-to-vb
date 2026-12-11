@@ -9,7 +9,8 @@ const bookOfSong = new WeakMap();
 let uid = 0;
 
 const opts = () => ({ num: $('oNum').checked, order: $('oOrder').checked, split: $('oSplit').checked,
-  max: +$('oMax').value || 50, long: +$('oLong').value || 70, noAuthor: $('oNoAuthor').checked, sort: $('oSort').value });
+  max: +$('oMax').value || 50, long: +$('oLong').value || 70, noAuthor: $('oNoAuthor').checked, sort: $('oSort').value,
+  bi: $('oBi').checked, sep: $('oSep').value });
 const status = s => s.skip ? 'e' : s.accepted ? 'ok' : s.warns.length ? 'w' : 'ok';
 
 function mkSong(f, o) {
@@ -301,7 +302,7 @@ $('detail').addEventListener('click', async e => {
 /* ---------- AI ---------- */
 async function aiFix(s) {
   if (!State.online) throw new Error('Zaloguj się, aby używać AI.');
-  const o = await api.ai(s);
+  const o = await api.ai(s, opts());
   s.chunks = o.chunks; if (o.title) s.title = o.title; if (o.number !== undefined) s.num = o.number;
   s.warns = s.warns.filter(w => w.code !== 'ai').concat({ code: 'ai', msg: 'Układ przygotował asystent AI – sprawdź przed akceptacją' });
   edited(s);
@@ -361,7 +362,7 @@ dz.addEventListener('drop', async e => {
   const out = []; for (const it of items) await walk(it, '', out);
   ingest(out);
 });
-['oNum', 'oOrder', 'oSplit', 'oMax', 'oLong', 'oNoAuthor'].forEach(id => $(id).addEventListener('change', () => { if (State.books.length) recalc(); }));
+['oNum', 'oOrder', 'oSplit', 'oMax', 'oLong', 'oNoAuthor', 'oBi', 'oSep'].forEach(id => $(id).addEventListener('change', () => { if (State.books.length) recalc(); }));
 $('oSort').addEventListener('change', renderBooks);
 $('bRecalc').addEventListener('click', () => { if (State.books.length) recalc(); });
 
