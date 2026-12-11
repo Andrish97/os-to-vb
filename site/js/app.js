@@ -83,7 +83,7 @@ async function start() {
     const list = await api.list();
     const books = [];
     for (const it of list) { setSave(`Wczytuję „${it.key}”…`); books.push(link(await api.load(it.key))); }
-    if (books.length) { State.books = books; refresh(); }
+    if (books.length) { State.books = books; refresh(); if (!TABS[location.hash.slice(1)]) showTab('sWork'); }
     setSave(books.length ? `Wczytano ${books.length} śpiewników` : 'Połączono – brak zapisanej pracy', 'ok');
   } catch (e) { setSave('Błąd: ' + e.message, 'bad'); }
 }
@@ -117,6 +117,7 @@ async function ingest(entries) {
     else book.songs = songs;
     link(book); markDirty(book);
   }
+  showTab('sWork');
   $('loadInfo').textContent = `Wczytano ${files.length} pieśni w ${groups.size} śpiewnikach z ${entries.length} plików.` + (kept ? ` Zachowano ${kept} wcześniej zaakceptowanych lub poprawionych.` : '');
   refresh();
 }
@@ -144,9 +145,31 @@ function dupTitles() {
 }
 function refresh() {
   dupTitles();
-  ['sBooks', 'sWork'].forEach(id => $(id).classList.toggle('hidden', !State.books.length));
-  renderBooks(); renderFilters(); renderList(); renderDetail();
+  renderBooks(); renderFilters(); renderList(); renderDetail(); renderTabs();
 }
+
+/* ---------- zakładki ---------- */
+const TABS = { instrukcja: 'sHelp', wczytaj: 'sLoad', zasady: 'sOpts', spiewniki: 'sBooks', przeglad: 'sWork' };
+const tabName = id => Object.keys(TABS).find(k => TABS[k] === id);
+function showTab(id, push = true) {
+  if (!State.books.length && (id === 'sBooks' || id === 'sWork')) id = 'sLoad';
+  for (const b of document.querySelectorAll('#tabs button')) b.setAttribute('aria-selected', b.dataset.tab === id);
+  for (const s of document.querySelectorAll('.tab')) s.classList.toggle('on', s.id === id);
+  if (push && location.hash !== '#' + tabName(id)) history.replaceState(null, '', '#' + tabName(id));
+}
+function renderTabs() {
+  const has = State.books.length > 0;
+  for (const id of ['sBooks', 'sWork']) document.querySelector(`#tabs [data-tab=${id}]`).disabled = !has;
+  const todo = State.books.reduce((a, b) => a + b.songs.filter(s => status(s) === 'w').length, 0);
+  $('cBooks').textContent = has ? State.books.length : '';
+  $('cWork').textContent = has ? (todo || '✓') : '';
+  $('cWork').classList.toggle('ok', has && !todo);
+  $('cBooks').classList.add('ok');
+  const cur = document.querySelector('.tab.on');
+  if (!cur || (!has && (cur.id === 'sBooks' || cur.id === 'sWork'))) showTab('sLoad');
+}
+$('tabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (b && !b.disabled) showTab(b.dataset.tab); });
+window.addEventListener('hashchange', () => { const id = TABS[location.hash.slice(1)]; if (id) showTab(id, false); });
 
 /* ---------- śpiewniki ---------- */
 function renderBooks() {
@@ -161,6 +184,7 @@ function renderBooks() {
   }).join('');
   $('tBooks').innerHTML = `<thead><tr><th></th><th>Nazwa śpiewnika</th><th>Krótka nazwa</th><th class="n">Pieśni</th><th>Stan</th><th></th></tr></thead><tbody>${rows}</tbody>`;
   const tot = State.books.filter(b => b.on).reduce((a, b) => a + b.songs.filter(s => status(s) === 'w').length, 0);
+  renderTabs();
   $('allInfo').textContent = tot ? `Uwaga: ${tot} pieśni wciąż czeka na akceptację (zostaną zapisane w obecnej postaci).` : 'Wszystko zaakceptowane.';
 }
 $('tBooks').addEventListener('input', e => {
@@ -366,7 +390,10 @@ dz.addEventListener('drop', async e => {
 $('oSort').addEventListener('change', renderBooks);
 $('bRecalc').addEventListener('click', () => { if (State.books.length) recalc(); });
 
-// instrukcja otwarta przy pierwszej wizycie
-try { if (!localStorage.getItem('vbHelpSeen')) { $('dHelp').open = true; localStorage.setItem('vbHelpSeen', '1'); } } catch { /* brak */ }
+// pierwsza wizyta → instrukcja; potem zakładka z adresu albo „Wczytaj”
+let firstVisit = false;
+try { firstVisit = !localStorage.getItem('vbHelpSeen'); localStorage.setItem('vbHelpSeen', '1'); } catch { /* brak */ }
+showTab(TABS[location.hash.slice(1)] || (firstVisit ? 'sHelp' : 'sLoad'), false);
+renderTabs();
 
 start();

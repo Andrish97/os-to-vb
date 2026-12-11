@@ -28,17 +28,24 @@
   <span class="save" id="saveState"></span>
   <button id="bAuth">Zaloguj</button>
 </header>
+<nav class="tabs" id="tabs" role="tablist">
+  <button role="tab" data-tab="sHelp">Instrukcja</button>
+  <button role="tab" data-tab="sLoad">1. Wczytaj</button>
+  <button role="tab" data-tab="sOpts">2. Zasady</button>
+  <button role="tab" data-tab="sBooks">3. Śpiewniki <span class="cnt" id="cBooks"></span></button>
+  <button role="tab" data-tab="sWork">4. Przegląd <span class="cnt" id="cWork"></span></button>
+</nav>
 <main>
 
-<section class="card help" id="sHelp">
-  <details id="dHelp">
+<section class="card help tab" id="sHelp">
+  <details id="dHelp" open>
     <summary><h2>Instrukcja</h2></summary>
     <ol>
       <li><b>Zaloguj się</b> nazwą użytkownika i hasłem. Bez logowania konwerter też działa, ale nie zapisuje pracy i nie ma AI.</li>
       <li><b>Wczytaj pieśni</b>: najlepiej przyciskiem „Wybierz folder” wskaż folder <code>Songs</code> z OpenSonga. Każdy podfolder stanie się osobnym śpiewnikiem.</li>
-      <li><b>Sprawdź zasady konwersji</b> (sekcja 2). Zmiana opcji przelicza od razu wszystkie niezaakceptowane pieśni.</li>
-      <li><b>Nazwij śpiewniki</b> w tabeli (sekcja 3): pełna nazwa i krótka nazwa pokażą się w Visio Bible.</li>
-      <li><b>Przejrzyj ostrzeżenia</b> (sekcja 4). Lista pokazuje pieśni do akceptacji. Po kliknięciu widzisz oryginał z OpenSonga, części po konwersji i podgląd slajdów. Możesz poprawić tytuł, numer, nazwy i tekst części, przestawić je, powtórzyć albo usunąć.</li>
+      <li><b>Sprawdź zasady konwersji</b> (zakładka 2). Zmiana opcji przelicza od razu wszystkie niezaakceptowane pieśni.</li>
+      <li><b>Nazwij śpiewniki</b> w zakładce 3: pełna nazwa i krótka nazwa pokażą się w Visio Bible.</li>
+      <li><b>Przejrzyj ostrzeżenia</b> (zakładka 4). Lista pokazuje pieśni do akceptacji. Po kliknięciu widzisz oryginał z OpenSonga, części po konwersji i podgląd slajdów. Możesz poprawić tytuł, numer, nazwy i tekst części, przestawić je, powtórzyć albo usunąć.</li>
       <li><b>Akceptuj</b>: „Zaakceptuj i następna” przeprowadzi cię po kolei przez wszystkie. Filtrem typu ostrzeżenia możesz wybrać np. wszystkie „Automatyczny podział wersów” i zaakceptować je hurtem przyciskiem „Akceptuj widoczne”.</li>
       <li><b>AI</b>: przy trudnej pieśni kliknij „Popraw z AI” albo „AI dla widocznych”. Wynik AI zawsze trzeba jeszcze zaakceptować.</li>
       <li><b>Pobierz</b> pliki .vbm (pojedynczo albo wszystkie w ZIP), wrzuć je do folderu <code>Modules</code> programu Visio Bible i dodaj w programie do listy modułów.</li>
@@ -52,8 +59,8 @@
       <li><b>Kolejność</b> pochodzi z pola „presentation” (np. <code>1 C 2 C</code>); refren powtarza się tyle razy, ile w kolejności. Jeśli kolejność wskazuje nieistniejącą część, używana jest nieużyta część tego samego typu (np. literówka V2 zamiast V3). Bez kolejności: zwrotka, refren, zwrotka, refren…</li>
       <li><b>Czyszczenie:</b> znikają akordy (wiersze od kropki), komentarze (od średnika), etykiety „Ref.:”. <code>|</code> to nowy wers, <code>||</code> nowy slajd. Linie typu <code>[:tekst:]</code> i oznaczenia <code>/…/ x2</code> zostają w tekście.</li>
       <li><b>Numer pieśni:</b> numer z końca lub początku tytułu („Boże Ojcze 209”, „223. Bez zasług…”) przechodzi do „numeru w wydaniu”. „Psalm 23” czy „cz. 2” zostają w tytule.</li>
-      <li><b>Podział wersów:</b> część zapisana jedną długą linijką albo z bardzo długimi wersami jest dzielona po przecinku/kropce, za którymi stoi wielka litera (tak zaczyna się nowy wers w polskich pieśniach). Tekst połamany w środku zdań jest najpierw sklejany. Progi długości ustawisz w sekcji 2.</li>
-      <li><b>Pieśni dwujęzyczne (polski + angielski):</b> w każdej części polskie wersy idą u góry, angielskie pod nimi, rozdzielone pustą linijką albo linią (do wyboru w sekcji 2). Język rozpoznawany jest po polskich znakach i typowych słowach; pieśń przechodzi w ten tryb tylko, gdy angielski tekst naprawdę w niej jest. Gdy cała pieśń siedzi w jednym bloku, zostaje podzielona na części, a powtarzający się fragment staje się refrenem – z ostrzeżeniem.</li>
+      <li><b>Podział wersów:</b> część zapisana jedną długą linijką albo z bardzo długimi wersami jest dzielona po przecinku/kropce, za którymi stoi wielka litera (tak zaczyna się nowy wers w polskich pieśniach). Tekst połamany w środku zdań jest najpierw sklejany. Progi długości ustawisz w zakładce 2.</li>
+      <li><b>Pieśni dwujęzyczne (polski + angielski):</b> w każdej części polskie wersy idą u góry, angielskie pod nimi, rozdzielone pustą linijką albo linią (do wyboru w zakładce 2). Język rozpoznawany jest po polskich znakach i typowych słowach; pieśń przechodzi w ten tryb tylko, gdy angielski tekst naprawdę w niej jest. Gdy cała pieśń siedzi w jednym bloku, zostaje podzielona na części, a powtarzający się fragment staje się refrenem – z ostrzeżeniem.</li>
       <li><b>Autor:</b> pole „author” (albo „copyright”) trafia do pola autora w Visio Bible.</li>
       <li>Każda decyzja, której konwerter nie jest pewien, kończy się <b>ostrzeżeniem do akceptacji</b>.</li>
     </ul>
@@ -71,7 +78,7 @@
   </details>
 </section>
 
-<section class="card" id="sLoad">
+<section class="card tab" id="sLoad">
   <h2>1. Wczytaj pieśni</h2>
   <div class="drop" id="drop">
     <p style="margin:0 0 10px">Przeciągnij tu folder <b>Songs</b> z OpenSonga, plik ZIP albo pojedyncze pliki pieśni.</p>
@@ -86,7 +93,7 @@
   <div class="bar hidden" id="loadBar"><i></i></div>
 </section>
 
-<section class="card" id="sOpts">
+<section class="card tab" id="sOpts">
   <h2>2. Zasady konwersji</h2>
   <div class="row" style="gap:18px">
     <label><input type="checkbox" id="oNum" checked> Numer z tytułu → „numer w wydaniu” (np. „Boże Ojcze 209”, „223. Bez zasług…”)</label>
@@ -103,7 +110,7 @@
   <p class="mut" style="margin:8px 0 0">„Przelicz ponownie” nie rusza pieśni zaakceptowanych ani poprawionych ręcznie.</p>
 </section>
 
-<section class="card hidden" id="sBooks">
+<section class="card tab" id="sBooks">
   <h2>3. Śpiewniki</h2>
   <div style="overflow-x:auto"><table id="tBooks"></table></div>
   <div class="row" style="margin-top:10px">
@@ -113,7 +120,7 @@
   <p class="mut" style="margin:8px 0 0">Gotowe pliki .vbm wrzuć do folderu <b>Modules</b> programu Visio Bible i dodaj je w programie do listy modułów.</p>
 </section>
 
-<section class="card hidden" id="sWork">
+<section class="card tab" id="sWork">
   <h2>4. Przegląd i akceptacja</h2>
   <div class="row" style="margin-bottom:10px">
     <select id="fBook" aria-label="Śpiewnik"></select>

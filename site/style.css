@@ -62,3 +62,12 @@ pre.raw{background:#0e1013;border:1px solid var(--line);border-radius:8px;paddin
 .help summary h2{display:inline;margin:0}
 .help li{margin:4px 0}.help ol,.help ul{padding-left:20px;margin:10px 0}
 code{background:#0e1013;border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:13px}
+
+.tabs{display:flex;gap:4px;padding:10px 20px 0;border-bottom:1px solid var(--line);overflow-x:auto;position:sticky;top:0;background:var(--bg);z-index:5}
+.tabs button{border:1px solid transparent;border-bottom:0;border-radius:8px 8px 0 0;background:none;color:var(--mut);white-space:nowrap;padding:10px 16px}
+.tabs button:hover{color:var(--ink);border-color:transparent}
+.tabs button[aria-selected=true]{background:var(--pan);color:var(--ink);border-color:var(--line);font-weight:600;margin-bottom:-1px}
+.tabs button:disabled{opacity:.4}
+.tabs .cnt:not(:empty){background:#3b2d12;color:var(--warn);border-radius:20px;padding:0 7px;font-size:12px;margin-left:4px}
+.tabs .cnt.ok:not(:empty){background:#12352a;color:var(--ok)}
+.tab{display:none}.tab.on{display:block}
