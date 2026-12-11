@@ -1,4 +1,4 @@
-import { convert, bookOf, sortSongs, CODES, REPEAT_STYLES, normRepeats } from './convert.js';
+import { convert, bookOf, sortSongs, CODES, REPEAT_STYLES, normRepeats, bookChecks } from './convert.js';
 import { buildVbm, vbmName } from './vbm.js';
 import { api } from './api.js';
 
@@ -31,7 +31,7 @@ function markDirty(book) {
   setSave('Niezapisane zmiany…', 'dirty');
   clearTimeout(saveTimer); saveTimer = setTimeout(flush, 2500);
 }
-const serial = b => ({ key: b.key, name: b.name, short: b.short, on: b.on,
+const serial = b => ({ key: b.key, name: b.name, short: b.short, on: b.on, removed: b.removed || [],
   songs: b.songs.map(({ id, ...s }) => s) });
 async function flush() {
   if (saving || !State.online) return;
@@ -106,12 +106,14 @@ async function ingest(entries) {
   bar.classList.add('hidden');
   const o = opts(); const groups = new Map();
   for (const f of files) (groups.get(f.book) || groups.set(f.book, []).get(f.book)).push(f);
-  let kept = 0;
+  let kept = 0, skippedDel = 0;
   for (const [key, fs] of groups) {
     let book = State.books.find(b => b.key === key);
     const old = new Map(book ? book.songs.filter(s => s.accepted || s.edited).map(s => [s.path, s]) : []);
+    const removed = new Set(book?.removed || []);
     const songs = [];
     for (const f of fs) {
+      if (removed.has(f.path)) { skippedDel++; continue; }
       const prev = old.get(f.path);
       if (prev) { songs.push(prev); kept++; continue; }
       const s = mkSong(f, o); if (s) songs.push(s);
@@ -121,7 +123,7 @@ async function ingest(entries) {
     link(book); markDirty(book);
   }
   if (groups.size === 1) openBook([...groups.keys()][0]); else showTab('sBooks');
-  $('loadInfo').textContent = `Wczytano ${files.length} pieśni w ${groups.size} śpiewnikach z ${entries.length} plików.` + (kept ? ` Zachowano ${kept} wcześniej zaakceptowanych lub poprawionych.` : '');
+  $('loadInfo').textContent = `Wczytano ${files.length} pieśni w ${groups.size} śpiewnikach z ${entries.length} plików.` + (kept ? ` Zachowano ${kept} wcześniej zaakceptowanych lub poprawionych.` : '') + (skippedDel ? ` Pominięto ${skippedDel} wcześniej usuniętych.` : '');
   refresh();
 }
 function recalc() {
@@ -136,16 +138,7 @@ function recalc() {
   }
   refresh();
 }
-function dupTitles() {
-  for (const b of State.books) {
-    const seen = new Set();
-    for (const s of b.songs) {
-      s.warns = s.warns.filter(w => w.code !== 'dupt');
-      const k = s.title.toLowerCase();
-      if (seen.has(k)) s.warns.push({ code: 'dupt', msg: 'Taki sam tytuł ma inna pieśń w tym śpiewniku' }); else seen.add(k);
-    }
-  }
-}
+function dupTitles() { for (const b of State.books) bookChecks(b.songs); }
 function refresh() {
   dupTitles();
   renderBooks(); renderFilters(); renderList(); renderDetail(); renderTabs();
@@ -263,6 +256,19 @@ $('bAcceptVis').addEventListener('click', () => {
   renderList(); renderBooks(); renderDetail();
 });
 
+function removeSongs(list) {
+  const b = curBook(); if (!b || !list.length) return;
+  const del = new Set(list);
+  b.removed = [...new Set([...(b.removed || []), ...list.map(s => s.path)])];
+  b.songs = b.songs.filter(s => !del.has(s));
+  if (del.has(State.sel)) State.sel = null;
+  markDirty(b); dupTitles(); renderFilters(); renderList(); renderBooks(); renderDetail();
+}
+$('bDelVis').addEventListener('click', () => {
+  const v = visible(); if (!v.length) return;
+  if (confirm(`Usunąć ${v.length} pieśni widocznych na liście? Nie trafią do pliku .vbm i nie wrócą przy ponownym wczytaniu.`)) removeSongs(v);
+});
+
 /* ---------- szczegóły pieśni ---------- */
 const NAME_LIST = ['Zwrotka 1', 'Zwrotka 2', 'Zwrotka 3', 'Zwrotka 4', 'Refren', 'Most', 'Solo', 'Wejście', 'Zakończenie'];
 function renderDetail() {
@@ -281,7 +287,7 @@ function renderDetail() {
     <button id="eNext">Zaakceptuj i następna</button>
     <button id="eAi" ${State.online ? '' : 'disabled title="Zaloguj się, aby używać AI"'}>Popraw z AI</button>
     <button id="eReset">Przywróć automatyczny</button>
-    <label><input type="checkbox" id="eSkip" ${s.skip ? 'checked' : ''}> pomiń tę pieśń</label>
+    <button id="eDel" class="bad">Usuń pieśń</button>
   </div>
   <div class="two">
     <div><div class="mut">Oryginał OpenSong · ${esc(s.file)}${s.pres ? ` · kolejność: <b>${esc(s.pres)}</b>` : ' · brak kolejności'}</div><pre class="raw">${esc(s.raw)}</pre></div>
@@ -306,7 +312,6 @@ $('detail').addEventListener('input', e => {
   else if (t.id === 'eAuth') s.author = t.value;
   else if (t.dataset.cn !== undefined) s.chunks[t.dataset.cn].name = t.value;
   else if (t.dataset.ct !== undefined) s.chunks[t.dataset.ct].text = t.value;
-  else if (t.id === 'eSkip') { s.skip = t.checked; markDirty(bookOfSong.get(s)); renderBooks(); renderList(); return; }
   else return;
   edited(s);
   const acc = $('eAcc'); if (acc) acc.textContent = 'Zaakceptuj';
@@ -316,6 +321,7 @@ $('detail').addEventListener('click', async e => {
   const s = State.sel, t = e.target; if (!s || t.tagName !== 'BUTTON') return;
   const c = s.chunks, b = bookOfSong.get(s);
   const mv = (i, j) => { if (j >= 0 && j < c.length) [c[i], c[j]] = [c[j], c[i]]; };
+  if (t.id === 'eDel') { if (confirm(`Usunąć pieśń „${s.title}”? Nie trafi do pliku .vbm i nie wróci przy ponownym wczytaniu.`)) removeSongs([s]); return; }
   if (t.id === 'eAcc' || t.id === 'eNext') {
     s.accepted = true; markDirty(b);
     if (t.id === 'eNext') { const v = visible(); const i = v.indexOf(s); State.sel = v.find((x, k) => k > i && status(x) === 'w') || v.find(x => status(x) === 'w' && x !== s) || null; }
@@ -380,14 +386,14 @@ $('bAll').addEventListener('click', async () => {
 
 /* ---------- wejścia plików ---------- */
 const fromFiles = list => [...list].map(f => ({ path: f.webkitRelativePath || f.name, read: () => f.text() }));
-$('inDir').addEventListener('change', e => ingest(fromFiles(e.target.files)));
-$('inFiles').addEventListener('change', e => ingest(fromFiles(e.target.files)));
+$('inDir').addEventListener('change', async e => { await ingest(fromFiles(e.target.files)); e.target.value = ''; });
+$('inFiles').addEventListener('change', async e => { await ingest(fromFiles(e.target.files)); e.target.value = ''; });
 async function fromZip(file) {
   const z = await JSZip.loadAsync(file); const out = [];
   z.forEach((p, en) => { if (!en.dir) out.push({ path: p, read: () => en.async('string') }); });
   return out;
 }
-$('inZip').addEventListener('change', async e => { if (e.target.files[0]) ingest(await fromZip(e.target.files[0])); });
+$('inZip').addEventListener('change', async e => { if (e.target.files[0]) await ingest(await fromZip(e.target.files[0])); e.target.value = ''; });
 const dz = $('drop');
 dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('on'); });
 dz.addEventListener('dragleave', () => dz.classList.remove('on'));

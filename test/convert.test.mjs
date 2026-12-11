@@ -182,3 +182,28 @@ test('wzór powtórzeń wybrany przez użytkownika', async () => {
   assert.equal(n('expand'), 'Abba, Ojcze\nO Boże mój.\nAbba, Ojcze\nO Boże mój.\nAbba, Ojcze\nO Boże mój.\nInny wers\nAlleluja\nAlleluja');
   assert.equal(n('custom', '{tekst} ({n}×)'), 'Abba, Ojcze\nO Boże mój. (3×)\nInny wers\nAlleluja (2×)');
 });
+
+test('podejrzane: odliczanie i ogłoszenia', () => {
+  const t = conv(song('Zaraz zaczynamy! (2 min)', '[1]\n 2:00\n[2]\n 1:59\n[3]\n 1:58'));
+  assert.ok(t.warns.some(w => w.code === 'nosong'));
+  assert.ok(!conv(song('Maranatha', '[V1]\n Maranatha, nadchodzi Jezus\n Maranatha, przyjdź Panie już.')).warns.some(w => w.code === 'nosong'));
+  assert.ok(conv(song('Info', '[V1]\n Zapisy na www.kosciol.pl')).warns.some(w => w.code === 'nosong'));
+});
+
+test('duplikaty w śpiewniku', async () => {
+  const { bookChecks } = await import('../site/js/convert.js');
+  const a = conv(song('Oceany', '[V1]\n Wołasz mnie na wody, gdzie nieznany ląd')),
+    b = conv(song('Oceany v2', '[V1]\n Wołasz mnie na wody, gdzie nieznany ląd')),
+    c = conv(song('Oceany', '[V1]\n Zupełnie inny tekst tej pieśni tutaj')),
+    d = conv(song('Inny tytuł', '[V1]\n Wołasz mnie na wody, gdzie nieznany ląd'));
+  const e = conv(song('Hosanna (słaby powie)', '[V1]\n Niech słaby powie: mocny jestem')),
+    f = conv(song('Hosanna (patrzę na Króla)', '[V1]\n Patrzę na Króla chwały, który przyszedł'));
+  bookChecks([a, b, c, d, e, f]);
+  const k = x => x.warns.map(w => w.code).filter(c => ['dupt', 'simt', 'samet'].includes(c));
+  assert.deepEqual(k(a), ['samet', 'dupt', 'samet']);
+  assert.deepEqual(k(b), ['samet']);
+  assert.match(b.warns.find(w => w.code === 'samet').msg, /podobny tytuł/);
+  assert.deepEqual(k(c), ['dupt']);
+  assert.deepEqual(k(d), ['samet']);
+  assert.deepEqual(k(f), []);
+});

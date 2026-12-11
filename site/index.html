@@ -78,6 +78,7 @@
     <select id="fCode" aria-label="Typ ostrzeżenia"><option value="">każdy typ ostrzeżenia</option></select>
     <input id="fText" placeholder="Szukaj tytułu…" style="flex:1;min-width:160px">
     <button class="ok" id="bAcceptVis">Akceptuj widoczne</button>
+    <button class="bad" id="bDelVis">Usuń widoczne</button>
     <button id="bAiBatch">AI dla widocznych</button>
     <button id="bAiStop" class="hidden">Zatrzymaj AI</button>
   </div>
@@ -166,6 +167,7 @@
       <li>W tabeli nadaj śpiewnikom <b>nazwę</b> i <b>krótką nazwę</b> – tak pokażą się w Visio Bible.</li>
       <li>Kliknij <b>Otwórz</b> przy śpiewniku. W jego karcie lista pokazuje pieśni do akceptacji; po kliknięciu widzisz oryginał z OpenSonga, części po konwersji i podgląd slajdów. Możesz poprawić tytuł, numer, nazwy i tekst części, przestawić je, powtórzyć albo usunąć.</li>
       <li><b>Akceptuj</b>: „Zaakceptuj i następna” przeprowadzi cię po kolei przez wszystkie. Filtrem typu ostrzeżenia wybierzesz np. wszystkie „Automatyczny podział wersów” i zaakceptujesz je hurtem przyciskiem „Akceptuj widoczne”.</li>
+      <li><b>Usuwanie</b>: „Usuń pieśń” przy pieśni albo „Usuń widoczne” dla całej przefiltrowanej listy. Usunięte pieśni nie trafią do .vbm i nie wrócą przy ponownym wczytaniu śpiewnika. Do akceptacji trafiają też rzeczy, które nie wyglądają na pieśni (odliczanie, ogłoszenia, linki, tytuł „x”, prawie brak słów) oraz duplikaty – ten sam tytuł, podobny tytuł albo ten sam tekst pod innym tytułem; ostrzeżenie dostają obie pieśni z pary.</li>
       <li><b>AI</b>: przy trudnej pieśni kliknij „Popraw z AI” albo „AI dla widocznych”. Wynik AI zawsze trzeba jeszcze zaakceptować.</li>
       <li><b>Pobierz</b> pliki .vbm (przy śpiewniku albo wszystkie w ZIP), wrzuć je do folderu <code>Modules</code> programu Visio Bible i dodaj w programie do listy modułów.</li>
     </ol>

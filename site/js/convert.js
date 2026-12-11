@@ -6,7 +6,8 @@ export const CODES = {
   tag: 'Nietypowy znacznik części', order: 'Kolejność ułożona automatycznie', miss: 'Brak części z kolejności',
   unused: 'Część pominięta w kolejności', split: 'Automatyczny podział wersów', notag: 'Tekst bez znacznika',
   multi: 'Wiele zwrotek w jednej części', dup: 'Powtórzony znacznik', empty: 'Pusta pieśń', dupt: 'Powtórzony tytuł',
-  numx: 'Różne numery', title: 'Tytuł z pierwszego wersu', numt: 'Liczba w tytule', ai: 'Poprawione przez AI', bi: 'Pieśń dwujęzyczna – sprawdź podział',
+  numx: 'Różne numery', title: 'Tytuł z pierwszego wersu', numt: 'Liczba w tytule',
+  nosong: 'Nie wygląda na pieśń', simt: 'Podobny tytuł', samet: 'Ten sam tekst co inna pieśń', ai: 'Poprawione przez AI', bi: 'Pieśń dwujęzyczna – sprawdź podział',
 };
 export const DEFAULTS = { num: true, order: true, split: true, max: 50, long: 70, noAuthor: false, sort: 'num', bi: true, sep: 'blank', rep: true, repStyle: 'slash', repCustom: '/{tekst}/ x{n}' };
 export const SEP_LINE = '――――――――';
@@ -347,6 +348,20 @@ export function convert(file, o = DEFAULTS, env = {}) {
   const chunks = [];
   for (const s of order) for (const p of s.pages) chunks.push({ name: nameOf(s), text: p.join('\n') });
   if (!chunks.length) warn('empty', 'Pieśń nie ma tekstu – zostanie pominięta');
+  // podejrzane: odliczanie, ogłoszenia, linki, prawie brak tekstu, setki części
+  {
+    const all = chunks.map(c => c.text).join('\n');
+    const letters = (all.match(/\p{L}/gu) || []).length, nonspace = all.replace(/\s/g, '').length;
+    const words = (all.match(/\p{L}{2,}/gu) || []).length;
+    const why = [];
+    if ((title.match(/\p{L}/gu) || []).length < 2 && title) why.push('tytuł to tylko „' + title + '”');
+    if (/zaraz zaczynamy|odliczani|og[łl]osze|przerwa|kolekta|witamy|\btest\b|slajd|baner|pauza|countdown|\bvideo\b|\bwideo\b|\bfilm\b/i.test(title)) why.push('tytuł wygląda na ogłoszenie/slajd');
+    if (nonspace > 0 && letters / nonspace < 0.5) why.push('tekst to głównie cyfry lub znaki');
+    if (chunks.length && words < 5) why.push('prawie nie ma słów');
+    if (/https?:\/\/|www\.|\S+@\S+\.\w/.test(all)) why.push('tekst zawiera link lub e-mail');
+    if (chunks.length > 30) why.push(`aż ${chunks.length} części`);
+    if (why.length) warn('nosong', 'Nie wygląda na pieśń: ' + why.join(', '));
+  }
   if (!title) {
     let t = (chunks[0]?.text.split('\n')[0] || file.name.replace(/\.xml$/i, ''))
       .replace(/\/\s*x\d+.*$/i, '').replace(/[\/\[\]:]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -370,4 +385,31 @@ export function sortSongs(songs, mode) {
   if (mode === 'num') a.sort((x, y) => (x.num === '' ? 1e9 : +x.num) - (y.num === '' ? 1e9 : +y.num) || x.title.localeCompare(y.title, 'pl'));
   else if (mode === 'title') a.sort((x, y) => x.title.localeCompare(y.title, 'pl'));
   return a;
+}
+
+// Sprawdzenia w obrębie śpiewnika: ten sam lub podobny tytuł, ten sam tekst pod innym tytułem.
+const normTitle = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l')
+  .replace(/\(.*?\)/g, ' ').replace(/\bv\d+\b/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
+const normText = s => s.chunks.map(c => c.text).join(' ').toLowerCase().replace(/[^\p{L}]+/gu, '');
+export function bookChecks(songs) {
+  const live = songs.filter(s => !s.skip);
+  for (const s of songs) s.warns = s.warns.filter(w => !['dupt', 'simt', 'samet'].includes(w.code));
+  const label = s => `${s.num ? s.num + '. ' : ''}„${s.title}”`;
+  const paren = t => (t.match(/\(([^)]*)\)/) || [])[1]?.trim().toLowerCase() || '';
+  const byTitle = new Map(), byNorm = new Map(), byText = new Map();
+  for (const s of live) {
+    const k = s.title.toLowerCase().trim(), n = normTitle(s.title), t = normText(s);
+    const same = byTitle.get(k);
+    let sim = n && byNorm.get(n);
+    if (sim && paren(sim.title) && paren(s.title) && paren(sim.title) !== paren(s.title)) sim = null;  // „Hosanna (A)” ≠ „Hosanna (B)”
+    const txt = t.length > 20 ? byText.get(t) : null;
+    // ostrzeżenie dostają obie pieśni z pary – zdecydujesz, którą zostawić
+    const pair = (o, code, msg) => { s.warns.push({ code, msg: msg(o) }); o.warns.push({ code, msg: msg(s) }); };
+    if (txt) pair(txt, 'samet', o => txt === same ? `Duplikat: taki sam tytuł i tekst ma ${label(o)}` : txt === sim ? `Prawie na pewno duplikat: podobny tytuł i ten sam tekst ma ${label(o)}` : `Taki sam tekst ma ${label(o)} – możliwy duplikat pod innym tytułem`);
+    else if (same) pair(same, 'dupt', o => `Taki sam tytuł ma ${label(o)} (inny tekst)`);
+    else if (sim) pair(sim, 'simt', o => `Podobny tytuł ma ${label(o)} – może to ta sama pieśń`);
+    if (!byTitle.has(k)) byTitle.set(k, s);
+    if (n && !byNorm.has(n)) byNorm.set(n, s);
+    if (t.length > 20 && !byText.has(t)) byText.set(t, s);
+  }
 }
