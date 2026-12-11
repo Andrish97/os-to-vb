@@ -26,61 +26,21 @@
     <p>Wczytaj pieśni OpenSong, przejrzyj ostrzeżenia, zaakceptuj układy i pobierz gotowe moduły .vbm.</p>
   </div>
   <span class="save" id="saveState"></span>
+  <button id="bHelp">Instrukcja</button>
   <button id="bAuth">Zaloguj</button>
 </header>
+
 <nav class="tabs" id="tabs" role="tablist">
-  <button role="tab" data-tab="sHelp">Instrukcja</button>
-  <button role="tab" data-tab="sLoad">1. Wczytaj</button>
-  <button role="tab" data-tab="sOpts">2. Zasady</button>
-  <button role="tab" data-tab="sBooks">3. Śpiewniki <span class="cnt" id="cBooks"></span></button>
-  <button role="tab" data-tab="sWork">4. Przegląd <span class="cnt" id="cWork"></span></button>
+  <button role="tab" data-tab="sBooks">Śpiewniki <span class="cnt" id="cBooks"></span></button>
+  <button role="tab" data-tab="sWork" disabled><span id="tWorkName">Śpiewnik</span> <span class="cnt" id="cWork"></span></button>
 </nav>
 <main>
 
-<section class="card help tab" id="sHelp">
-  <details id="dHelp" open>
-    <summary><h2>Instrukcja</h2></summary>
-    <ol>
-      <li><b>Zaloguj się</b> nazwą użytkownika i hasłem. Bez logowania konwerter też działa, ale nie zapisuje pracy i nie ma AI.</li>
-      <li><b>Wczytaj pieśni</b>: najlepiej przyciskiem „Wybierz folder” wskaż folder <code>Songs</code> z OpenSonga. Każdy podfolder stanie się osobnym śpiewnikiem.</li>
-      <li><b>Sprawdź zasady konwersji</b> (zakładka 2). Zmiana opcji przelicza od razu wszystkie niezaakceptowane pieśni.</li>
-      <li><b>Nazwij śpiewniki</b> w zakładce 3: pełna nazwa i krótka nazwa pokażą się w Visio Bible.</li>
-      <li><b>Przejrzyj ostrzeżenia</b> (zakładka 4). Lista pokazuje pieśni do akceptacji. Po kliknięciu widzisz oryginał z OpenSonga, części po konwersji i podgląd slajdów. Możesz poprawić tytuł, numer, nazwy i tekst części, przestawić je, powtórzyć albo usunąć.</li>
-      <li><b>Akceptuj</b>: „Zaakceptuj i następna” przeprowadzi cię po kolei przez wszystkie. Filtrem typu ostrzeżenia możesz wybrać np. wszystkie „Automatyczny podział wersów” i zaakceptować je hurtem przyciskiem „Akceptuj widoczne”.</li>
-      <li><b>AI</b>: przy trudnej pieśni kliknij „Popraw z AI” albo „AI dla widocznych”. Wynik AI zawsze trzeba jeszcze zaakceptować.</li>
-      <li><b>Pobierz</b> pliki .vbm (pojedynczo albo wszystkie w ZIP), wrzuć je do folderu <code>Modules</code> programu Visio Bible i dodaj w programie do listy modułów.</li>
-    </ol>
-    <p class="mut">Praca zapisuje się sama kilka sekund po każdej zmianie (stan widać w prawym górnym rogu). Ponowne wczytanie tego samego śpiewnika zachowuje pieśni zaakceptowane i poprawione ręcznie.</p>
-  </details>
-  <details>
-    <summary><h2>Jak konwerter rozumie pliki OpenSong</h2></summary>
-    <ul>
-      <li><b>Części:</b> <code>[V1]</code> lub <code>[1]</code> → Zwrotka 1, <code>[C]</code>, <code>[c]</code>, <code>[R]</code> → Refren, <code>[B]</code> → Most, <code>[P]</code> → Solo, <code>[I]</code> → Wejście, <code>[T]</code>, <code>[E]</code> → Zakończenie. <code>[V1/2]</code> to dalszy ciąg Zwrotki 1 na osobnym slajdzie. Błędne znaczniki typu <code>[CCCV1]</code> są czytane po ostatniej literze (tu: Zwrotka 1) – z ostrzeżeniem.</li>
-      <li><b>Kolejność</b> pochodzi z pola „presentation” (np. <code>1 C 2 C</code>); refren powtarza się tyle razy, ile w kolejności. Jeśli kolejność wskazuje nieistniejącą część, używana jest nieużyta część tego samego typu (np. literówka V2 zamiast V3). Bez kolejności: zwrotka, refren, zwrotka, refren…</li>
-      <li><b>Czyszczenie:</b> znikają akordy (wiersze od kropki), komentarze (od średnika), etykiety „Ref.:”. <code>|</code> to nowy wers, <code>||</code> nowy slajd. Linie typu <code>[:tekst:]</code> i oznaczenia <code>/…/ x2</code> zostają w tekście.</li>
-      <li><b>Numer pieśni:</b> numer z końca lub początku tytułu („Boże Ojcze 209”, „223. Bez zasług…”) przechodzi do „numeru w wydaniu”. „Psalm 23” czy „cz. 2” zostają w tytule.</li>
-      <li><b>Podział wersów:</b> część zapisana jedną długą linijką albo z bardzo długimi wersami jest dzielona po przecinku/kropce, za którymi stoi wielka litera (tak zaczyna się nowy wers w polskich pieśniach). Tekst połamany w środku zdań jest najpierw sklejany. Progi długości ustawisz w zakładce 2.</li>
-      <li><b>Pieśni dwujęzyczne (polski + angielski):</b> w każdej części polskie wersy idą u góry, angielskie pod nimi, rozdzielone pustą linijką albo linią (do wyboru w zakładce 2). Język rozpoznawany jest po polskich znakach i typowych słowach; pieśń przechodzi w ten tryb tylko, gdy angielski tekst naprawdę w niej jest. Gdy cała pieśń siedzi w jednym bloku, zostaje podzielona na części, a powtarzający się fragment staje się refrenem – z ostrzeżeniem.</li>
-      <li><b>Powtórzenia</b> zapisane na różne sposoby (<code>/…/ x2</code>, <code>/: … :/</code>, <code>[: … :]</code>, <code>x 2</code>) są sprowadzane do jednego wzoru, który wybierasz w zakładce 2 – albo rozpisywane, albo usuwane. Wers powtórzony pod znakiem repetycji drugi raz jest usuwany.</li>
-      <li><b>Autor:</b> pole „author” (albo „copyright”) trafia do pola autora w Visio Bible.</li>
-      <li>Każda decyzja, której konwerter nie jest pewien, kończy się <b>ostrzeżeniem do akceptacji</b>.</li>
-    </ul>
-  </details>
-  <details>
-    <summary><h2>Warunki korzystania i dane</h2></summary>
-    <ul>
-      <li>Narzędzie jest prywatne – dostęp ma tylko osoba z kontem. Konto zakłada administrator; nie ma publicznej rejestracji.</li>
-      <li><b>Zapisywane dane:</b> treść wczytanych pieśni, twoje poprawki i stan akceptacji. Są przechowywane na serwerze Cloudflare (KV) przypisanym do tego narzędzia i nie są nikomu udostępniane. Śpiewnik usuniesz z serwera przyciskiem ✕ w tabeli.</li>
-      <li><b>AI:</b> po kliknięciu „Popraw z AI” tytuł i tekst pieśni są wysyłane do Google Gemini w celu przygotowania układu. Bez kliknięcia nic nie trafia do AI. Obowiązuje dzienny limit wywołań.</li>
-      <li><b>Prawa autorskie:</b> teksty pieśni mogą być chronione. Konwertuj tylko śpiewniki, z których twoja wspólnota ma prawo korzystać (np. na licencji CCLI lub za zgodą wydawcy), i używaj wyników wyłącznie do wyświetlania podczas spotkań.</li>
-      <li>Konwerter działa automatycznie i może się mylić – przed użyciem na nabożeństwie sprawdź pieśni. Narzędzie jest dostarczane „tak jak jest”, bez gwarancji.</li>
-      <li>Po 10 nieudanych próbach logowania z jednego adresu logowanie jest blokowane na godzinę.</li>
-    </ul>
-  </details>
-</section>
-
-<section class="card tab" id="sLoad">
-  <h2>1. Wczytaj pieśni</h2>
+<section class="card tab" id="sBooks">
+  <div class="row" style="margin-bottom:12px">
+    <h2 style="margin:0">Śpiewniki</h2>
+    <button id="bOpts" style="margin-left:auto">⚙ Ustawienia konwersji</button>
+  </div>
   <div class="drop" id="drop">
     <p style="margin:0 0 10px">Przeciągnij tu folder <b>Songs</b> z OpenSonga, plik ZIP albo pojedyncze pliki pieśni.</p>
     <div class="row" style="justify-content:center">
@@ -92,47 +52,22 @@
   </div>
   <div id="loadInfo" class="mut" style="margin-top:8px"></div>
   <div class="bar hidden" id="loadBar"><i></i></div>
-</section>
-
-<section class="card tab" id="sOpts">
-  <h2>2. Zasady konwersji</h2>
-  <div class="row" style="gap:18px">
-    <label><input type="checkbox" id="oNum" checked> Numer z tytułu → „numer w wydaniu” (np. „Boże Ojcze 209”, „223. Bez zasług…”)</label>
-    <label><input type="checkbox" id="oOrder" checked> Brak kolejności → zwrotka, refren, zwrotka, refren…</label>
-    <label><input type="checkbox" id="oSplit" checked> Inteligentny podział długich wersów</label>
-    <label>jedna linijka dłuższa niż <input type="number" id="oMax" value="50" min="20" max="200" style="width:70px"> znaków</label>
-    <label>każdy wers dłuższy niż <input type="number" id="oLong" value="70" min="30" max="300" style="width:70px"> znaków</label>
-    <label><input type="checkbox" id="oBi" checked> Pieśni dwujęzyczne (polski + angielski): oba języki na jednym slajdzie, rozdzielone</label>
-    <select id="oSep" aria-label="Separator języków"><option value="blank">odstępem (pusta linijka)</option><option value="line">linią ――――</option></select>
-    <label><input type="checkbox" id="oNoAuthor"> Pomiń autora</label>
-  </div>
-  <div class="reprow">
-    <label><input type="checkbox" id="oRep" checked> Ujednolić powtórzenia do wzoru</label>
-    <select id="oRepStyle" aria-label="Wzór powtórzeń"></select>
-    <input id="oRepCustom" class="hidden" value="/{tekst}/ x{n}" aria-label="Własny wzór" title="{tekst} – powtarzany tekst, {n} – liczba powtórzeń" style="width:200px">
-    <span class="mut">np. <code id="repPrev"></code></span>
-  </div>
-  <div class="row" style="gap:18px">
-    <label>Sortowanie <select id="oSort"><option value="num">numer, potem tytuł</option><option value="title">alfabetycznie</option><option value="file">jak w plikach</option></select></label>
-    <button id="bRecalc">Przelicz ponownie</button>
-  </div>
-  <p class="mut" style="margin:8px 0 0">Powtórzenia rozpoznawane w OpenSongu: <code>/…/ x2</code>, <code>/: … :/</code>, <code>[: … :]</code>, <code>x 2</code>, <code>2x</code>. We własnym wzorze <code>{tekst}</code> to powtarzany fragment, a <code>{n}</code> liczba powtórzeń.<br>„Przelicz ponownie” nie rusza pieśni zaakceptowanych ani poprawionych ręcznie.</p>
-</section>
-
-<section class="card tab" id="sBooks">
-  <h2>3. Śpiewniki</h2>
+  <div id="booksBox" class="hidden" style="margin-top:16px">
   <div style="overflow-x:auto"><table id="tBooks"></table></div>
   <div class="row" style="margin-top:10px">
     <button class="pri" id="bAll">Pobierz wszystkie (ZIP)</button>
     <span class="mut" id="allInfo"></span>
   </div>
   <p class="mut" style="margin:8px 0 0">Gotowe pliki .vbm wrzuć do folderu <b>Modules</b> programu Visio Bible i dodaj je w programie do listy modułów.</p>
+  </div>
 </section>
 
 <section class="card tab" id="sWork">
-  <h2>4. Przegląd i akceptacja</h2>
   <div class="row" style="margin-bottom:10px">
-    <select id="fBook" aria-label="Śpiewnik"></select>
+    <h2 style="margin:0" id="workTitle"></h2>
+    <button id="bBack" style="margin-left:auto">← Wszystkie śpiewniki</button>
+  </div>
+  <div class="row" style="margin-bottom:10px">
     <select id="fState" aria-label="Stan">
       <option value="all">wszystkie</option>
       <option value="todo" selected>do akceptacji</option>
@@ -157,6 +92,112 @@
 </section>
 
 </main>
+
+<dialog id="dlgOpts" class="dlg">
+  <form method="dialog" class="dlg-head"><h2>Ustawienia konwersji</h2><button aria-label="Zamknij">✕</button></form>
+  <p class="mut" style="margin-top:0">Te zasady decydują, jak pieśń z OpenSonga zamienia się w pieśń Visio Bible. Każda zmiana od razu przelicza pieśni, których jeszcze nie zaakceptowałeś ani nie poprawiłeś ręcznie.</p>
+
+  <div class="opt">
+    <label class="opt-t"><input type="checkbox" id="oNum" checked> Numer z tytułu</label>
+    <p>Gdy tytuł zaczyna się albo kończy numerem, numer trafia do pola „numer w wydaniu”, a tytuł zostaje bez niego. Tytuły typu „Psalm 23” czy „cz. 2” zostają nietknięte.</p>
+    <div class="ex"><span>„Boże Ojcze 209”, „223. Bez zasług mych”</span><b>→</b><span>nr 209 „Boże Ojcze”, nr 223 „Bez zasług mych”</span></div>
+  </div>
+
+  <div class="opt">
+    <label class="opt-t"><input type="checkbox" id="oOrder" checked> Kolejność, gdy pieśń jej nie ma</label>
+    <p>Kolejność części bierze się z pola „presentation” w OpenSongu (np. <code>1 C 2 C</code>) – refren powtarza się tyle razy, ile tam wpisano. Gdy tego pola brak, a pieśń ma jeden refren, konwerter wstawia refren po każdej zwrotce. Wyłączone: części idą tak, jak są zapisane w tekście.</p>
+    <div class="ex"><span>[V1] [C] [V2] bez kolejności</span><b>→</b><span>Zwrotka 1, Refren, Zwrotka 2, Refren</span></div>
+  </div>
+
+  <div class="opt">
+    <label class="opt-t"><input type="checkbox" id="oSplit" checked> Podział długich wersów</label>
+    <p>Długie linijki są dzielone na wersy po przecinku lub kropce, za którymi zaczyna się wielka litera – tak w polskich pieśniach zaczyna się nowy wers. Tekst połamany w środku zdań jest najpierw sklejany. Każda tak podzielona pieśń dostaje ostrzeżenie do sprawdzenia.</p>
+    <div class="row">
+      <label>Dziel część zapisaną jedną linijką, gdy ma ponad <input type="number" id="oMax" value="50" min="20" max="200" style="width:70px"> znaków</label>
+      <label>Dziel każdy wers dłuższy niż <input type="number" id="oLong" value="70" min="30" max="300" style="width:70px"> znaków</label>
+    </div>
+    <div class="ex"><span>„Alleluja, chwalcie Pana, Nućcie Jemu chwałę, cześć! Chwalcie, wszyscy aniołowie…”</span><b>→</b><span>Alleluja, chwalcie Pana,<br>Nućcie Jemu chwałę, cześć!<br>Chwalcie, wszyscy aniołowie…</span></div>
+  </div>
+
+  <div class="opt">
+    <label class="opt-t"><input type="checkbox" id="oBi" checked> Pieśni dwujęzyczne (polski + angielski)</label>
+    <p>Gdy w części jest tekst polski i angielski, oba języki zostają na jednym slajdzie: polskie wersy u góry, angielskie pod nimi, tą samą czcionką. Język jest rozpoznawany po polskich znakach i typowych słowach; tryb włącza się tylko, gdy angielski tekst naprawdę jest w pieśni. Pieśń zapisana w całości jednym blokiem jest dzielona na części, a powtarzający się fragment uznawany za refren.</p>
+    <div class="row"><label>Języki rozdziela
+      <select id="oSep"><option value="blank">odstęp (pusta linijka)</option><option value="line">linia ――――――――</option></select></label></div>
+    <div class="ex"><span>[V1] tekst polski, pusta linia, tekst angielski</span><b>→</b><span>Zwrotka 1: polski ⏎ (odstęp) ⏎ angielski</span></div>
+  </div>
+
+  <div class="opt">
+    <label class="opt-t"><input type="checkbox" id="oRep" checked> Ujednolicenie powtórzeń</label>
+    <p>OpenSong zapisuje powtórzenia na różne sposoby: <code>/…/ x2</code>, <code>/: … :/</code>, <code>[: … :]</code>, <code>x 2</code>, <code>2x</code>. Visio Bible ich nie interpretuje – to tylko tekst na slajdzie, więc konwerter sprowadza je wszystkie do jednego wybranego wzoru. Wers wypisany drugi raz zaraz pod znakiem powtórzenia jest usuwany.</p>
+    <div class="row">
+      <label>Wzór <select id="oRepStyle"></select></label>
+      <input id="oRepCustom" class="hidden" value="/{tekst}/ x{n}" aria-label="Własny wzór" title="{tekst} – powtarzany fragment, {n} – liczba powtórzeń" style="width:200px">
+    </div>
+    <p class="mut" style="margin:6px 0 0">We własnym wzorze <code>{tekst}</code> to powtarzany fragment, a <code>{n}</code> liczba powtórzeń.</p>
+    <div class="ex"><span>/: Jezus Chrystus moim ⏎ Panem jest Alleluja :/</span><b>→</b><span id="repPrev"></span></div>
+  </div>
+
+  <div class="opt">
+    <label class="opt-t"><input type="checkbox" id="oNoAuthor"> Pomijaj autora</label>
+    <p>Domyślnie pole „author” (a gdy puste – „copyright”) z OpenSonga trafia do pola autora w Visio Bible. Zaznacz, jeśli autorów nie chcesz przenosić.</p>
+  </div>
+
+  <div class="opt">
+    <label class="opt-t">Kolejność pieśni w pliku .vbm
+      <select id="oSort"><option value="num">wg numeru, potem tytułu</option><option value="title">alfabetycznie</option><option value="file">jak w plikach OpenSong</option></select></label>
+    <p>Dotyczy tylko kolejności na liście w Visio Bible; sam program też umie sortować.</p>
+  </div>
+
+  <div class="row" style="margin-top:14px">
+    <button id="bRecalc">Przelicz ponownie wszystkie niezaakceptowane</button>
+    <form method="dialog" style="margin-left:auto"><button class="pri">Gotowe</button></form>
+  </div>
+</dialog>
+
+<dialog id="dlgHelp" class="dlg help">
+  <form method="dialog" class="dlg-head"><h2>Instrukcja</h2><button aria-label="Zamknij">✕</button></form>
+  <details id="dHelp" open>
+    <summary><h2>Krok po kroku</h2></summary>
+    <ol>
+      <li><b>Zaloguj się</b> nazwą użytkownika i hasłem. Bez logowania konwerter też działa, ale nie zapisuje pracy i nie ma AI.</li>
+      <li>W karcie <b>Śpiewniki</b> wczytaj pieśni – najlepiej przyciskiem „Wybierz folder” wskaż folder <code>Songs</code> z OpenSonga. Każdy podfolder stanie się osobnym śpiewnikiem.</li>
+      <li>W okienku <b>⚙ Ustawienia konwersji</b> wybierz zasady: numery, kolejność, podział wersów, pieśni dwujęzyczne i wzór powtórzeń. Zmiana od razu przelicza wszystkie niezaakceptowane pieśni.</li>
+      <li>W tabeli nadaj śpiewnikom <b>nazwę</b> i <b>krótką nazwę</b> – tak pokażą się w Visio Bible.</li>
+      <li>Kliknij <b>Otwórz</b> przy śpiewniku. W jego karcie lista pokazuje pieśni do akceptacji; po kliknięciu widzisz oryginał z OpenSonga, części po konwersji i podgląd slajdów. Możesz poprawić tytuł, numer, nazwy i tekst części, przestawić je, powtórzyć albo usunąć.</li>
+      <li><b>Akceptuj</b>: „Zaakceptuj i następna” przeprowadzi cię po kolei przez wszystkie. Filtrem typu ostrzeżenia wybierzesz np. wszystkie „Automatyczny podział wersów” i zaakceptujesz je hurtem przyciskiem „Akceptuj widoczne”.</li>
+      <li><b>AI</b>: przy trudnej pieśni kliknij „Popraw z AI” albo „AI dla widocznych”. Wynik AI zawsze trzeba jeszcze zaakceptować.</li>
+      <li><b>Pobierz</b> pliki .vbm (przy śpiewniku albo wszystkie w ZIP), wrzuć je do folderu <code>Modules</code> programu Visio Bible i dodaj w programie do listy modułów.</li>
+    </ol>
+    <p class="mut">Praca zapisuje się sama kilka sekund po każdej zmianie (stan widać w prawym górnym rogu). Ponowne wczytanie tego samego śpiewnika zachowuje pieśni zaakceptowane i poprawione ręcznie.</p>
+  </details>
+  <details>
+    <summary><h2>Jak konwerter rozumie pliki OpenSong</h2></summary>
+    <ul>
+      <li><b>Części:</b> <code>[V1]</code> lub <code>[1]</code> → Zwrotka 1, <code>[C]</code>, <code>[c]</code>, <code>[R]</code> → Refren, <code>[B]</code> → Most, <code>[P]</code> → Solo, <code>[I]</code> → Wejście, <code>[T]</code>, <code>[E]</code> → Zakończenie. <code>[V1/2]</code> to dalszy ciąg Zwrotki 1 na osobnym slajdzie. Błędne znaczniki typu <code>[CCCV1]</code> są czytane po ostatniej literze (tu: Zwrotka 1) – z ostrzeżeniem.</li>
+      <li><b>Kolejność</b> pochodzi z pola „presentation” (np. <code>1 C 2 C</code>); refren powtarza się tyle razy, ile w kolejności. Jeśli kolejność wskazuje nieistniejącą część, używana jest nieużyta część tego samego typu (np. literówka V2 zamiast V3). Bez kolejności: zwrotka, refren, zwrotka, refren…</li>
+      <li><b>Czyszczenie:</b> znikają akordy (wiersze od kropki), komentarze (od średnika), etykiety „Ref.:”. <code>|</code> to nowy wers, <code>||</code> nowy slajd. Linie typu <code>[:tekst:]</code> i oznaczenia <code>/…/ x2</code> zostają w tekście.</li>
+      <li><b>Numer pieśni:</b> numer z końca lub początku tytułu („Boże Ojcze 209”, „223. Bez zasług…”) przechodzi do „numeru w wydaniu”. „Psalm 23” czy „cz. 2” zostają w tytule.</li>
+      <li><b>Podział wersów:</b> część zapisana jedną długą linijką albo z bardzo długimi wersami jest dzielona po przecinku/kropce, za którymi stoi wielka litera (tak zaczyna się nowy wers w polskich pieśniach). Tekst połamany w środku zdań jest najpierw sklejany. Progi długości ustawisz w „Ustawieniach konwersji”.</li>
+      <li><b>Pieśni dwujęzyczne (polski + angielski):</b> w każdej części polskie wersy idą u góry, angielskie pod nimi, rozdzielone pustą linijką albo linią (do wyboru w „Ustawieniach konwersji”). Język rozpoznawany jest po polskich znakach i typowych słowach; pieśń przechodzi w ten tryb tylko, gdy angielski tekst naprawdę w niej jest. Gdy cała pieśń siedzi w jednym bloku, zostaje podzielona na części, a powtarzający się fragment staje się refrenem – z ostrzeżeniem.</li>
+      <li><b>Powtórzenia</b> zapisane na różne sposoby (<code>/…/ x2</code>, <code>/: … :/</code>, <code>[: … :]</code>, <code>x 2</code>) są sprowadzane do jednego wzoru, który wybierasz w „Ustawieniach konwersji” – albo rozpisywane, albo usuwane. Wers powtórzony pod znakiem repetycji drugi raz jest usuwany.</li>
+      <li><b>Autor:</b> pole „author” (albo „copyright”) trafia do pola autora w Visio Bible.</li>
+      <li>Każda decyzja, której konwerter nie jest pewien, kończy się <b>ostrzeżeniem do akceptacji</b>.</li>
+    </ul>
+  </details>
+  <details>
+    <summary><h2>Warunki korzystania i dane</h2></summary>
+    <ul>
+      <li>Narzędzie jest prywatne – dostęp ma tylko osoba z kontem. Konto zakłada administrator; nie ma publicznej rejestracji.</li>
+      <li><b>Zapisywane dane:</b> treść wczytanych pieśni, twoje poprawki i stan akceptacji. Są przechowywane na serwerze Cloudflare (KV) przypisanym do tego narzędzia i nie są nikomu udostępniane. Śpiewnik usuniesz z serwera przyciskiem ✕ w tabeli.</li>
+      <li><b>AI:</b> po kliknięciu „Popraw z AI” tytuł i tekst pieśni są wysyłane do Google Gemini w celu przygotowania układu. Bez kliknięcia nic nie trafia do AI. Obowiązuje dzienny limit wywołań.</li>
+      <li><b>Prawa autorskie:</b> teksty pieśni mogą być chronione. Konwertuj tylko śpiewniki, z których twoja wspólnota ma prawo korzystać (np. na licencji CCLI lub za zgodą wydawcy), i używaj wyników wyłącznie do wyświetlania podczas spotkań.</li>
+      <li>Konwerter działa automatycznie i może się mylić – przed użyciem na nabożeństwie sprawdź pieśni. Narzędzie jest dostarczane „tak jak jest”, bez gwarancji.</li>
+      <li>Po 10 nieudanych próbach logowania z jednego adresu logowanie jest blokowane na godzinę.</li>
+    </ul>
+  </details>
+</dialog>
+
 <script src="config.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script type="module" src="js/app.js"></script>

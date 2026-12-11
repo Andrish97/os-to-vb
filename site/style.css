@@ -72,3 +72,15 @@ code{background:#0e1013;border:1px solid var(--line);border-radius:4px;padding:0
 .tabs .cnt.ok:not(:empty){background:#12352a;color:var(--ok)}
 .tab{display:none}.tab.on{display:block}
 .reprow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0;padding:10px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.dlg{background:var(--pan);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px 20px 20px;width:min(900px,94vw);max-height:88vh;overflow:auto}
+.dlg::backdrop{background:rgba(0,0,0,.6)}
+.dlg-head{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px;position:sticky;top:-16px;background:var(--pan);padding:6px 0;z-index:1}
+.dlg-head h2{margin:0}.dlg-head button{min-width:40px}
+.help details{border-top:1px solid var(--line);padding:6px 0}
+.opt{border-top:1px solid var(--line);padding:12px 0}
+.opt-t{color:var(--ink);font-size:15px;font-weight:600;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.opt p{margin:6px 0;color:var(--mut);font-size:14px}
+.opt .row{margin:8px 0}
+.ex{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center;background:#0e1013;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;margin-top:6px}
+.ex b{color:var(--acc)}
+@media(max-width:600px){.ex{grid-template-columns:1fr}.ex b{transform:rotate(90deg);justify-self:start}}

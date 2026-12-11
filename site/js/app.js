@@ -4,7 +4,8 @@ import { api } from './api.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const State = { books: [], sel: null, stop: false, online: false };
+const State = { books: [], sel: null, stop: false, online: false, cur: null };
+const curBook = () => State.books.find(b => b.key === State.cur) || null;
 const bookOfSong = new WeakMap();
 let uid = 0;
 
@@ -50,6 +51,7 @@ window.addEventListener('beforeunload', e => { if (dirty.size && State.online) {
 /* ---------- logowanie ---------- */
 function showLogin(show) {
   $('login').classList.toggle('hidden', !show);
+  if (!show && typeof maybeHelp === 'function') setTimeout(maybeHelp);
   if (show) {
     $('lApiBox').classList.toggle('hidden', !!window.VB_CONFIG?.api);
     $('lApi').value = api.base; $('lUser').value = api.user;
@@ -79,12 +81,12 @@ window.addEventListener('vb-logout', () => { setOnline(false); showLogin(true); 
 
 async function start() {
   if (!api.base || !api.token) { setOnline(false); showLogin(true); return; }
-  setOnline(true); setSave('Wczytuję zapisaną pracę…');
+  setOnline(true); setSave('Wczytuję zapisaną pracę…'); setTimeout(maybeHelp);
   try {
     const list = await api.list();
     const books = [];
     for (const it of list) { setSave(`Wczytuję „${it.key}”…`); books.push(link(await api.load(it.key))); }
-    if (books.length) { State.books = books; refresh(); if (!TABS[location.hash.slice(1)]) showTab('sWork'); }
+    if (books.length) { State.books = books; refresh(); let last = null; try { last = localStorage.getItem('vbCur'); } catch { /* brak */ } if (location.hash === '#spiewnik' && books.some(b => b.key === last)) openBook(last); }
     setSave(books.length ? `Wczytano ${books.length} śpiewników` : 'Połączono – brak zapisanej pracy', 'ok');
   } catch (e) { setSave('Błąd: ' + e.message, 'bad'); }
 }
@@ -118,7 +120,7 @@ async function ingest(entries) {
     else book.songs = songs;
     link(book); markDirty(book);
   }
-  showTab('sWork');
+  if (groups.size === 1) openBook([...groups.keys()][0]); else showTab('sBooks');
   $('loadInfo').textContent = `Wczytano ${files.length} pieśni w ${groups.size} śpiewnikach z ${entries.length} plików.` + (kept ? ` Zachowano ${kept} wcześniej zaakceptowanych lub poprawionych.` : '');
   refresh();
 }
@@ -149,28 +151,42 @@ function refresh() {
   renderBooks(); renderFilters(); renderList(); renderDetail(); renderTabs();
 }
 
-/* ---------- zakładki ---------- */
-const TABS = { instrukcja: 'sHelp', wczytaj: 'sLoad', zasady: 'sOpts', spiewniki: 'sBooks', przeglad: 'sWork' };
-const tabName = id => Object.keys(TABS).find(k => TABS[k] === id);
+/* ---------- karty: Śpiewniki / otwarty śpiewnik ---------- */
 function showTab(id, push = true) {
-  if (!State.books.length && (id === 'sBooks' || id === 'sWork')) id = 'sLoad';
+  if (id === 'sWork' && !curBook()) id = 'sBooks';
   for (const b of document.querySelectorAll('#tabs button')) b.setAttribute('aria-selected', b.dataset.tab === id);
   for (const s of document.querySelectorAll('.tab')) s.classList.toggle('on', s.id === id);
-  if (push && location.hash !== '#' + tabName(id)) history.replaceState(null, '', '#' + tabName(id));
+  const h = id === 'sWork' ? '#spiewnik' : '#spiewniki';
+  if (push && location.hash !== h) history.replaceState(null, '', h);
+}
+function openBook(key) {
+  State.cur = key; State.sel = null;
+  try { localStorage.setItem('vbCur', key); } catch { /* brak */ }
+  const bk = State.books.find(b => b.key === key);
+  $('fState').value = bk && bk.songs.some(s => status(s) === 'w') ? 'todo' : 'all'; $('fCode').value = ''; $('fText').value = '';
+  renderFilters(); renderList(); renderDetail(); renderTabs(); showTab('sWork');
 }
 function renderTabs() {
-  const has = State.books.length > 0;
-  for (const id of ['sBooks', 'sWork']) document.querySelector(`#tabs [data-tab=${id}]`).disabled = !has;
-  const todo = State.books.reduce((a, b) => a + b.songs.filter(s => status(s) === 'w').length, 0);
-  $('cBooks').textContent = has ? State.books.length : '';
-  $('cWork').textContent = has ? (todo || '✓') : '';
-  $('cWork').classList.toggle('ok', has && !todo);
+  const b = curBook();
+  const todo = b ? b.songs.filter(s => status(s) === 'w').length : 0;
+  $('cBooks').textContent = State.books.length || '';
   $('cBooks').classList.add('ok');
+  const t = document.querySelector('#tabs [data-tab=sWork]');
+  t.disabled = !b;
+  $('tWorkName').textContent = b ? b.name : 'Śpiewnik';
+  $('workTitle').textContent = b ? b.name : '';
+  $('cWork').textContent = b ? (todo || '✓') : '';
+  $('cWork').classList.toggle('ok', !!b && !todo);
+  $('booksBox').classList.toggle('hidden', !State.books.length);
   const cur = document.querySelector('.tab.on');
-  if (!cur || (!has && (cur.id === 'sBooks' || cur.id === 'sWork'))) showTab('sLoad');
+  if (!cur || (cur.id === 'sWork' && !b)) showTab('sBooks');
 }
 $('tabs').addEventListener('click', e => { const b = e.target.closest('button[data-tab]'); if (b && !b.disabled) showTab(b.dataset.tab); });
-window.addEventListener('hashchange', () => { const id = TABS[location.hash.slice(1)]; if (id) showTab(id, false); });
+window.addEventListener('hashchange', () => showTab(location.hash === '#spiewnik' ? 'sWork' : 'sBooks', false));
+$('bBack').addEventListener('click', () => showTab('sBooks'));
+$('bOpts').addEventListener('click', () => $('dlgOpts').showModal());
+$('bHelp').addEventListener('click', () => $('dlgHelp').showModal());
+for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target === d) d.close(); });
 
 /* ---------- śpiewniki ---------- */
 function renderBooks() {
@@ -181,7 +197,7 @@ function renderBooks() {
       <td><input data-short="${i}" value="${esc(b.short)}" style="width:140px" aria-label="Krótka nazwa"></td>
       <td class="n">${b.songs.length - sk}</td>
       <td>${w ? `<span class="tag t-w">${w} do akceptacji</span>` : '<span class="tag t-ok">gotowe</span>'}${sk ? ` <span class="tag t-e">${sk} pustych</span>` : ''}</td>
-      <td class="n"><button data-dl="${i}">Pobierz .vbm</button> <button data-rm="${i}" title="Usuń śpiewnik">✕</button></td></tr>`;
+      <td class="n"><button class="pri" data-open="${i}">Otwórz</button> <button data-dl="${i}">Pobierz .vbm</button> <button data-rm="${i}" title="Usuń śpiewnik">✕</button></td></tr>`;
   }).join('');
   $('tBooks').innerHTML = `<thead><tr><th></th><th>Nazwa śpiewnika</th><th>Krótka nazwa</th><th class="n">Pieśni</th><th>Stan</th><th></th></tr></thead><tbody>${rows}</tbody>`;
   const tot = State.books.filter(b => b.on).reduce((a, b) => a + b.songs.filter(s => status(s) === 'w').length, 0);
@@ -194,15 +210,17 @@ $('tBooks').addEventListener('input', e => {
   if (d.short !== undefined) { State.books[d.short].short = t.value; markDirty(State.books[d.short]); }
   if (d.on !== undefined) { State.books[d.on].on = t.checked; markDirty(State.books[d.on]); renderBooks(); }
 });
-$('tBooks').addEventListener('change', e => { if (e.target.dataset.name !== undefined) renderFilters(); });
+$('tBooks').addEventListener('change', e => { if (e.target.dataset.name !== undefined) renderTabs(); });
 $('tBooks').addEventListener('click', async e => {
   const d = e.target.dataset;
+  if (d.open !== undefined) { openBook(State.books[d.open].key); return; }
   if (d.dl !== undefined) { const b = State.books[d.dl]; save(new Blob([await buildVbm(b, sortSongs(b.songs, opts().sort))]), vbmName(b.name)); }
   if (d.rm !== undefined) {
     const b = State.books[d.rm];
     if (!confirm(`Usunąć śpiewnik „${b.name}” razem z akceptacjami i poprawkami? Tego nie da się cofnąć.`)) return;
     State.books.splice(+d.rm, 1); dirty.delete(b);
     if (State.sel && bookOfSong.get(State.sel) === b) State.sel = null;
+    if (State.cur === b.key) State.cur = null;
     if (State.online) { try { await api.remove(b.key); } catch (err) { setSave('Nie usunięto z serwera: ' + err.message, 'bad'); } }
     refresh();
   }
@@ -210,17 +228,14 @@ $('tBooks').addEventListener('click', async e => {
 
 /* ---------- lista ---------- */
 function renderFilters() {
-  const fb = $('fBook').value;
-  $('fBook').innerHTML = State.books.map((b, i) => `<option value="${i}">${esc(b.name)}</option>`).join('');
-  if (fb && State.books[fb]) $('fBook').value = fb;
-  const codes = new Map();
-  for (const b of State.books) for (const s of b.songs) for (const w of s.warns) codes.set(w.code, (codes.get(w.code) || 0) + 1);
+  const codes = new Map(); const cb = curBook();
+  for (const s of cb ? cb.songs : []) for (const w of s.warns) codes.set(w.code, (codes.get(w.code) || 0) + 1);
   const fc = $('fCode').value;
   $('fCode').innerHTML = '<option value="">każdy typ ostrzeżenia</option>' + [...codes].map(([c, n]) => `<option value="${c}">${esc(CODES[c] || c)} (${n})</option>`).join('');
   $('fCode').value = codes.has(fc) ? fc : '';
 }
 function visible() {
-  const b = State.books[$('fBook').value]; if (!b) return [];
+  const b = curBook(); if (!b) return [];
   const st = $('fState').value, code = $('fCode').value, q = $('fText').value.trim().toLowerCase();
   return b.songs.filter(s => {
     if (q && !s.title.toLowerCase().includes(q) && !s.num.startsWith(q)) return false;
@@ -236,9 +251,10 @@ function renderList() {
   const v = visible();
   $('listInfo').textContent = `${v.length} pieśni na liście`;
   $('list').innerHTML = v.slice(0, 1500).map(s => `<div class="it${State.sel === s ? ' sel' : ''}" data-id="${s.id}"><span class="dot d-${s.skip ? 'e' : s.edited && !s.accepted ? 'a' : status(s) === 'w' ? 'w' : 'ok'}"></span><span class="tt">${s.num ? esc(s.num) + '. ' : ''}${esc(s.title)}</span>${s.warns.length && !s.accepted ? `<span class="tag t-w">${s.warns.length}</span>` : ''}</div>`).join('')
-    + (v.length > 1500 ? '<div class="it mut">… zawęź wyszukiwanie</div>' : '');
+    + (v.length > 1500 ? '<div class="it mut">… zawęź wyszukiwanie</div>' : '')
+    + (!v.length ? `<div class="it mut">${$('fState').value === 'todo' ? 'Nic nie czeka na akceptację ✓ – wybierz „wszystkie”, żeby przejrzeć pieśni.' : 'Brak pieśni dla tego filtra.'}</div>` : '');
 }
-['fBook', 'fState', 'fCode'].forEach(id => $(id).addEventListener('change', renderList));
+['fState', 'fCode'].forEach(id => $(id).addEventListener('change', renderList));
 $('fText').addEventListener('input', renderList);
 const byId = id => { for (const b of State.books) for (const s of b.songs) if (s.id == id) return s; };
 $('list').addEventListener('click', e => { const it = e.target.closest('.it[data-id]'); if (!it) return; State.sel = byId(it.dataset.id); renderList(); renderDetail(); });
@@ -393,7 +409,7 @@ $('oRepStyle').innerHTML = Object.entries(REPEAT_STYLES).map(([k, v]) => `<optio
 try { const r = JSON.parse(localStorage.getItem('vbRep') || 'null'); if (r) { $('oRep').checked = r.on; $('oRepStyle').value = r.style; $('oRepCustom').value = r.custom; } } catch { /* brak */ }
 function repPreview() {
   $('oRepCustom').classList.toggle('hidden', $('oRepStyle').value !== 'custom');
-  $('repPrev').textContent = $('oRep').checked ? normRepeats(['/: Jezus Chrystus moim', 'Panem jest Alleluja :/'], $('oRepStyle').value, $('oRepCustom').value).join(' ⏎ ') : 'bez zmian';
+  $('repPrev').textContent = $('oRep').checked ? normRepeats(['/: Jezus Chrystus moim', 'Panem jest Alleluja :/'], $('oRepStyle').value, $('oRepCustom').value).join(' ⏎ ') : 'bez zmian (jak w OpenSongu)';
   try { localStorage.setItem('vbRep', JSON.stringify({ on: $('oRep').checked, style: $('oRepStyle').value, custom: $('oRepCustom').value })); } catch { /* brak */ }
 }
 ['oRep', 'oRepStyle', 'oRepCustom'].forEach(id => $(id).addEventListener('input', repPreview));
@@ -402,10 +418,12 @@ repPreview();
 $('oSort').addEventListener('change', renderBooks);
 $('bRecalc').addEventListener('click', () => { if (State.books.length) recalc(); });
 
-// pierwsza wizyta → instrukcja; potem zakładka z adresu albo „Wczytaj”
+// pierwsza wizyta → instrukcja
 let firstVisit = false;
 try { firstVisit = !localStorage.getItem('vbHelpSeen'); localStorage.setItem('vbHelpSeen', '1'); } catch { /* brak */ }
-showTab(TABS[location.hash.slice(1)] || (firstVisit ? 'sHelp' : 'sLoad'), false);
+showTab('sBooks', false);
 renderTabs();
+let helpPending = firstVisit;
+function maybeHelp() { if (helpPending && $('login').classList.contains('hidden')) { helpPending = false; $('dlgHelp').showModal(); } }
 
 start();
