@@ -1,3 +1,4 @@
+// Wdrożenie: każdy push zmieniający worker/** uruchamia workflow „Serwer (Cloudflare Worker)”.
 // Cloudflare Worker konwertera: logowanie hasłem, zapis pracy w KV, AI (Gemini) z kluczem po stronie serwera.
 //
 // Sekrety (wrangler secret / GitHub Actions): APP_USER, APP_PASSWORD, GEMINI_API_KEY, opcjonalnie SESSION_SECRET
