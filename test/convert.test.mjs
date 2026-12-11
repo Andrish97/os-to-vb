@@ -62,6 +62,22 @@ test('literówka w kolejności → nieużyta część tego typu', () => {
   assert.ok(s.warns.some(w => w.code === 'miss'));
 });
 
+test('części pominięte w kolejności nie giną', () => {
+  const names = (ly, pr) => conv(song('X', ly, pr)).chunks.map(c => c.name);
+  // refren nieobecny w kolejności → po każdej zwrotce
+  assert.deepEqual(names('[V1]\n a\n[C]\n r\n[V2]\n b', 'V1 V2'), ['Zwrotka 1', 'Refren', 'Zwrotka 2', 'Refren']);
+  assert.deepEqual(conv(song('X', '[V1]\n a\n[C]\n r\n[V2]\n b', 'V1 V2'), { fillC: false }).chunks.map(c => c.name), ['Zwrotka 1', 'Refren', 'Zwrotka 2']);
+  // zwrotka nieobecna → w miejscu z tekstu
+  assert.deepEqual(names('[V1]\n a\n[C]\n r\n[V2]\n b\n[V3]\n c\n[V4]\n d', 'V1 C V2 C V3 C'), ['Zwrotka 1', 'Refren', 'Zwrotka 2', 'Refren', 'Zwrotka 3', 'Refren', 'Zwrotka 4', 'Refren']);
+  assert.deepEqual(names('[V1]\n a\n[V2]\n b\n[V3]\n c', 'V1 V2'), ['Zwrotka 1', 'Zwrotka 2', 'Zwrotka 3']);
+  // literówki: V78 → V7 V8, 3V → V3, V2.2 → V2/2
+  assert.deepEqual(names('[V6]\n f\n[V7]\n g\n[V8]\n h', 'V6 V78'), ['Zwrotka 6', 'Zwrotka 7', 'Zwrotka 8']);
+  assert.deepEqual(names('[V1]\n a\n[C]\n r\n[V3]\n c', 'V1 C 3V C'), ['Zwrotka 1', 'Refren', 'Zwrotka 3', 'Refren']);
+  assert.deepEqual(names('[V2]\n a\n[V2/2]\n b', 'V2 V2.2'), ['Zwrotka 2', 'Zwrotka 2']);
+  // powtórzone znaczniki [CCC] [CC] [CCCC] → trzy różne części
+  assert.equal(conv(song('X', '[CCC]\n a\n[CC]\n b\n[CCCC]\n c', 'CCC CC CCCC')).chunks.map(c => c.text).join(), 'a,b,c');
+});
+
 test('znacznik z tekstem w tej samej linii i kontynuacja V1/2', () => {
   const s = conv(song('X', '[1]Pierwszy wers\n drugi\n[V1/2]\n dalej', 'V1 V1/2'));
   assert.deepEqual(s.chunks.map(c => [c.name, c.text]), [['Zwrotka 1', 'Pierwszy wers\ndrugi'], ['Zwrotka 1', 'dalej']]);

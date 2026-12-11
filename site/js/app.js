@@ -11,7 +11,7 @@ let uid = 0;
 
 const opts = () => ({ num: $('oNum').checked, order: $('oOrder').checked, split: $('oSplit').checked,
   max: +$('oMax').value || 50, long: +$('oLong').value || 70, noAuthor: $('oNoAuthor').checked, sort: $('oSort').value,
-  bi: $('oBi').checked, sep: $('oSep').value,
+  bi: $('oBi').checked, sep: $('oSep').value, fillC: $('oFillC').checked,
   rep: $('oRep').checked, repStyle: $('oRepStyle').value, repCustom: $('oRepCustom').value });
 const status = s => s.skip ? 'e' : s.accepted ? 'ok' : s.warns.length ? 'w' : 'ok';
 
@@ -514,7 +514,7 @@ function repPreview() {
 }
 ['oRep', 'oRepStyle', 'oRepCustom'].forEach(id => $(id).addEventListener('input', repPreview));
 repPreview();
-['oNum', 'oOrder', 'oSplit', 'oMax', 'oLong', 'oNoAuthor', 'oBi', 'oSep', 'oRep', 'oRepStyle', 'oRepCustom'].forEach(id => $(id).addEventListener('change', () => { if (State.books.length) recalc(); }));
+['oNum', 'oOrder', 'oFillC', 'oSplit', 'oMax', 'oLong', 'oNoAuthor', 'oBi', 'oSep', 'oRep', 'oRepStyle', 'oRepCustom'].forEach(id => $(id).addEventListener('change', () => { if (State.books.length) recalc(); }));
 $('oSort').addEventListener('change', renderBooks);
 $('bRecalc').addEventListener('click', () => { if (State.books.length) recalc(); });
 

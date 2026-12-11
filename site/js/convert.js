@@ -10,7 +10,7 @@ export const CODES = {
   nosong: 'Nie wygląda na pieśń', simt: 'Podobny tytuł', samet: 'Ten sam tekst co inna pieśń',
   'ai-przenies': 'AI: przenieść do „Inne”', 'ai-usun': 'AI: usunąć', 'ai-duplikat': 'AI: duplikat', 'ai-podziel': 'AI: kilka pieśni w jednej', 'ai-popraw': 'AI: zepsuty układ', ai: 'Poprawione przez AI', bi: 'Pieśń dwujęzyczna – sprawdź podział',
 };
-export const DEFAULTS = { num: true, order: true, split: true, max: 50, long: 70, noAuthor: false, sort: 'num', bi: true, sep: 'blank', rep: true, repStyle: 'slash', repCustom: '/{tekst}/ x{n}' };
+export const DEFAULTS = { num: true, order: true, split: true, max: 50, long: 70, noAuthor: false, sort: 'num', bi: true, sep: 'blank', fillC: true, rep: true, repStyle: 'slash', repCustom: '/{tekst}/ x{n}' };
 export const SEP_LINE = '――――――――';
 
 export function normTag(raw) {
@@ -311,10 +311,20 @@ export function convert(file, o = DEFAULTS, env = {}) {
   let order = [];
   if (exploded) order = live.slice();
   else if (pres) {
+    // literówki w kolejności: „3V” → V3, „V2.2” → V2/2, „V78” → V7 V8 (gdy nie ma V78, a są V7 i V8)
+    const has = k => live.some(x => x.key === k || x.key.startsWith(k + '#'));
+    const toks = pres.split(/[\s,]+/).filter(Boolean).flatMap(tok => {
+      let t = tok.replace(/^(\d+)([A-Za-z])$/, '$2$1').replace(/^([A-Za-z]*\d+)\.(\d+)$/, '$1/$2');
+      const m = t.match(/^([A-Za-z])(\d)(\d)$/);
+      if (m && !has(m[1].toUpperCase() + m[2] + m[3]) && has(m[1].toUpperCase() + m[2]) && has(m[1].toUpperCase() + m[3])) return [m[1] + m[2], m[1] + m[3]];
+      return [t];
+    });
     const miss = [];
-    for (const tok of pres.split(/[\s,]+/).filter(Boolean)) {
+    for (const tok of toks) {
       const t = normTag(tok);
-      let s = t && live.find(x => x.key === t.key);
+      // przy powtórzonych znacznikach (np. [CCC] [CC] [CCCC]) bierz kolejną jeszcze nieużytą wersję
+      const cands = t ? live.filter(x => x.key === t.key || x.key.startsWith(t.key + '#')) : [];
+      let s = cands.find(x => !order.includes(x)) || cands[0];
       if (!s && t) s = live.find(x => x.L === t.L && x.n === t.n && !x.key.includes('/'))
         || (!t.n && live.find(x => x.L === t.L))
         || (t.n && live.find(x => x.n === t.n && x.L === 'V' && !x.key.includes('/')));
@@ -329,7 +339,38 @@ export function convert(file, o = DEFAULTS, env = {}) {
       else warn('miss', `Kolejność zawiera „${tok}”, a takiej części nie ma – pominięto`);
     }
     order = order.map(x => x.miss ? map.get(x.miss) : x).filter(Boolean);
-    for (const s of live) if (!order.includes(s)) warn('unused', `${nameOf(s)} nie występuje w kolejności – pominięta`);
+    // części pominięte w kolejności NIE giną: refren, gdy kolejność w ogóle nie ma refrenu → po każdej zwrotce;
+    // reszta → wstawiona w miejscu z tekstu (po ostatnim wystąpieniu części, która ją poprzedza)
+    const unusedNow = live.filter(s => !order.includes(s));
+    const chorusless = !order.some(s => s.L === 'C');
+    const loneC = unusedNow.filter(s => s.L === 'C');
+    if (o.fillC && chorusless && loneC.length === 1 && order.some(s => s.L === 'V')) {
+      const ch = loneC[0]; const out = [];
+      const base = k => k.split(/[/#]/)[0];
+      order.forEach((s, i) => {
+        out.push(s);
+        const nx = order[i + 1];
+        if (s.L === 'V' && !(nx && nx.L === 'V' && base(nx.key) === base(s.key))) out.push(ch);   // po zwrotce (i jej ciągu dalszym V1/2)
+      });
+      order = out;
+      warn('unused', `${nameOf(ch)} nie był w kolejności – wstawiono po każdej zwrotce`);
+    }
+    for (const s of live) {
+      if (order.includes(s)) continue;
+      const idx = live.indexOf(s);
+      let at = -1;
+      for (let j = idx - 1; j >= 0 && at < 0; j--) at = order.lastIndexOf(live[j]);
+      const prev = order[at];
+      let addC = null;
+      if (s.L === 'V' && at >= 0) {
+        // zwrotka: za refrenem, który idzie po poprzedniej; jeśli po każdej zwrotce jest refren – też dodaj refren
+        while (order[at + 1] && order[at + 1].L === 'C') at++;
+        const vs = order.map((x, i) => [x, i]).filter(([x]) => x.L === 'V' && !x.key.includes('/'));
+        if (vs.length && vs.every(([x, i]) => order[i + 1] && order[i + 1].L === 'C')) addC = order[vs[vs.length - 1][1] + 1];
+      }
+      order.splice(at + 1, 0, ...(addC ? [s, addC] : [s]));
+      warn('unused', `${nameOf(s)} nie była w kolejności – wstawiono ${prev ? `po „${nameOf(prev)}”` : 'na początku'}`);
+    }
   }
   if (!order.length) {
     const chs = live.filter(s => s.L === 'C');
