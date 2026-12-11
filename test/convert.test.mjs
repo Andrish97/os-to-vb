@@ -223,3 +223,11 @@ test('duplikaty w śpiewniku', async () => {
   assert.deepEqual(k(d), ['samet']);
   assert.deepEqual(k(f), []);
 });
+
+test('bez powtarzania: każda część raz', () => {
+  const names = (ly, pr) => conv(song('X', ly, pr), { expand: false }).chunks.map(c => c.name);
+  assert.deepEqual(names('[V1]\n a\n[C]\n r\n[V2]\n b\n[V3]\n c', 'V1 C V2 C V3 C V1'), ['Zwrotka 1', 'Refren', 'Zwrotka 2', 'Zwrotka 3']);
+  assert.deepEqual(names('[V1]\n a\n[V2]\n b\n[C1]\n r\n[C2]\n s\n[B]\n m', 'V1 C1 V2 C2 B C2'), ['Zwrotka 1', 'Refren 1', 'Zwrotka 2', 'Refren 2', 'Most']);
+  assert.deepEqual(names('[C]\n r\n[V1]\n a\n[V2]\n b', ''), ['Zwrotka 1', 'Refren', 'Zwrotka 2']);
+  assert.deepEqual(names('[V1]\n a\n[C]\n r\n[V2]\n b\n[C]\n r', ''), ['Zwrotka 1', 'Refren', 'Zwrotka 2']);
+});

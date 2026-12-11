@@ -10,7 +10,7 @@ export const CODES = {
   nosong: 'Nie wygląda na pieśń', simt: 'Podobny tytuł', samet: 'Ten sam tekst co inna pieśń',
   'ai-przenies': 'AI: przenieść do „Inne”', 'ai-usun': 'AI: usunąć', 'ai-duplikat': 'AI: duplikat', 'ai-podziel': 'AI: kilka pieśni w jednej', 'ai-popraw': 'AI: zepsuty układ', ai: 'Poprawione przez AI', bi: 'Pieśń dwujęzyczna – sprawdź podział',
 };
-export const DEFAULTS = { num: true, order: true, split: true, max: 50, long: 70, noAuthor: false, sort: 'num', bi: true, sep: 'blank', fillC: true, rep: true, repStyle: 'slash', repCustom: '/{tekst}/ x{n}' };
+export const DEFAULTS = { num: true, order: true, split: true, max: 50, long: 70, noAuthor: false, sort: 'num', bi: true, sep: 'blank', fillC: true, expand: true, rep: true, repStyle: 'slash', repCustom: '/{tekst}/ x{n}' };
 export const SEP_LINE = '――――――――';
 
 export function normTag(raw) {
@@ -386,6 +386,27 @@ export function convert(file, o = DEFAULTS, env = {}) {
       order = live.slice();
       if (pres && live.length > 1) warn('order', 'Kolejność nieczytelna – użyto kolejności z tekstu');
     }
+  }
+  // bez powtarzania: każda część raz – zwrotki i inne części jak w tekście, refren bez numeru po 1. zwrotce,
+  // refren z numerem (C2) po zwrotce o tym numerze; powielić refreny można potem w Visio Bible („Powiel refren”)
+  if (!o.expand && !exploded) {
+    const txt = x => x.pages.flat().join('\n');
+    const uniq = live.filter(x => !(x.key.includes('#') && live.some(y => y !== x && y.key === x.key.split('#')[0] && txt(y) === txt(x))));
+    const out = uniq.filter(x => x.L !== 'C');
+    const base = k => k.split(/[/#]/)[0];
+    for (const c of uniq.filter(x => x.L === 'C')) {
+      let at = c.n ? out.findIndex(x => x.L === 'V' && x.n === c.n) : out.findIndex(x => x.L === 'V');
+      if (at < 0) {                       // brak zwrotki-kotwicy → miejsce z tekstu
+        const idx = uniq.indexOf(c); for (let j = idx - 1; j >= 0 && at < 0; j--) at = out.indexOf(uniq[j]);
+        if (at < 0) { out.unshift(c); continue; }
+      } else {
+        while (out[at + 1] && out[at + 1].L === 'V' && base(out[at + 1].key) === base(out[at].key)) at++;   // za ciągiem dalszym V1/2
+      }
+      while (out[at + 1] && out[at + 1].L === 'C') at++;   // kolejny refren za poprzednim
+      out.splice(at + 1, 0, c);
+    }
+    order = out;
+    for (let i = W.length - 1; i >= 0; i--) if (['order', 'unused', 'miss'].includes(W[i].code)) W.splice(i, 1);
   }
   const chunks = [];
   for (const s of order) for (const p of s.pages) chunks.push({ name: nameOf(s), text: p.join('\n') });

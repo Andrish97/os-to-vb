@@ -107,6 +107,13 @@
   </div>
 
   <div class="opt">
+    <label class="opt-t"><input type="checkbox" id="oExpand" checked> Powtarzaj części według kolejności</label>
+    <p>Zaznaczone: części idą dokładnie tak, jak w kolejności z OpenSonga, z powtórzeniami – refren tyle razy, ile w niej jest, a np. <code>V1 C V2 C V3 C V1</code> kończy się powtórzoną Zwrotką 1. Każde powtórzenie to osobny slajd, po którym idziesz strzałką.<br>
+    Odznaczone: każda część tylko raz – zwrotki i inne części w kolejności z tekstu, refren bez numeru po 1. zwrotce, refren z numerem (np. <code>[C2]</code>) po zwrotce o tym numerze. Refreny możesz potem powielić w Visio Bible funkcją „Powiel refren”. Dwie poniższe opcje działają tylko przy zaznaczonym powtarzaniu.</p>
+    <div class="ex"><span>kolejność V1 C V2 C V3 C V1</span><b>→</b><span>zaznaczone: V1, C, V2, C, V3, C, V1<br>odznaczone: V1, C, V2, V3</span></div>
+  </div>
+
+  <div class="opt">
     <label class="opt-t"><input type="checkbox" id="oOrder" checked> Kolejność, gdy pieśń jej nie ma</label>
     <p>Kolejność części bierze się z pola „presentation” w OpenSongu (np. <code>1 C 2 C</code>) – refren powtarza się tyle razy, ile tam wpisano. Gdy tego pola brak, a pieśń ma jeden refren, konwerter wstawia refren po każdej zwrotce. Wyłączone: części idą tak, jak są zapisane w tekście.</p>
     <div class="ex"><span>[V1] [C] [V2] bez kolejności</span><b>→</b><span>Zwrotka 1, Refren, Zwrotka 2, Refren</span></div>
