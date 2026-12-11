@@ -1,4 +1,4 @@
-import { convert, bookOf, sortSongs, CODES } from './convert.js';
+import { convert, bookOf, sortSongs, CODES, REPEAT_STYLES, normRepeats } from './convert.js';
 import { buildVbm, vbmName } from './vbm.js';
 import { api } from './api.js';
 
@@ -10,7 +10,8 @@ let uid = 0;
 
 const opts = () => ({ num: $('oNum').checked, order: $('oOrder').checked, split: $('oSplit').checked,
   max: +$('oMax').value || 50, long: +$('oLong').value || 70, noAuthor: $('oNoAuthor').checked, sort: $('oSort').value,
-  bi: $('oBi').checked, sep: $('oSep').value });
+  bi: $('oBi').checked, sep: $('oSep').value,
+  rep: $('oRep').checked, repStyle: $('oRepStyle').value, repCustom: $('oRepCustom').value });
 const status = s => s.skip ? 'e' : s.accepted ? 'ok' : s.warns.length ? 'w' : 'ok';
 
 function mkSong(f, o) {
@@ -326,8 +327,9 @@ $('detail').addEventListener('click', async e => {
 /* ---------- AI ---------- */
 async function aiFix(s) {
   if (!State.online) throw new Error('Zaloguj się, aby używać AI.');
-  const o = await api.ai(s, opts());
-  s.chunks = o.chunks; if (o.title) s.title = o.title; if (o.number !== undefined) s.num = o.number;
+  const op = opts();
+  const o = await api.ai(s, op);
+  s.chunks = op.rep ? o.chunks.map(c => ({ ...c, text: normRepeats(c.text.split('\n'), op.repStyle, op.repCustom).join('\n') })) : o.chunks; if (o.title) s.title = o.title; if (o.number !== undefined) s.num = o.number;
   s.warns = s.warns.filter(w => w.code !== 'ai').concat({ code: 'ai', msg: 'Układ przygotował asystent AI – sprawdź przed akceptacją' });
   edited(s);
 }
@@ -386,7 +388,17 @@ dz.addEventListener('drop', async e => {
   const out = []; for (const it of items) await walk(it, '', out);
   ingest(out);
 });
-['oNum', 'oOrder', 'oSplit', 'oMax', 'oLong', 'oNoAuthor', 'oBi', 'oSep'].forEach(id => $(id).addEventListener('change', () => { if (State.books.length) recalc(); }));
+// wzór powtórzeń – lista, podgląd, zapamiętanie wyboru
+$('oRepStyle').innerHTML = Object.entries(REPEAT_STYLES).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
+try { const r = JSON.parse(localStorage.getItem('vbRep') || 'null'); if (r) { $('oRep').checked = r.on; $('oRepStyle').value = r.style; $('oRepCustom').value = r.custom; } } catch { /* brak */ }
+function repPreview() {
+  $('oRepCustom').classList.toggle('hidden', $('oRepStyle').value !== 'custom');
+  $('repPrev').textContent = $('oRep').checked ? normRepeats(['/: Jezus Chrystus moim', 'Panem jest Alleluja :/'], $('oRepStyle').value, $('oRepCustom').value).join(' ⏎ ') : 'bez zmian';
+  try { localStorage.setItem('vbRep', JSON.stringify({ on: $('oRep').checked, style: $('oRepStyle').value, custom: $('oRepCustom').value })); } catch { /* brak */ }
+}
+['oRep', 'oRepStyle', 'oRepCustom'].forEach(id => $(id).addEventListener('input', repPreview));
+repPreview();
+['oNum', 'oOrder', 'oSplit', 'oMax', 'oLong', 'oNoAuthor', 'oBi', 'oSep', 'oRep', 'oRepStyle', 'oRepCustom'].forEach(id => $(id).addEventListener('change', () => { if (State.books.length) recalc(); }));
 $('oSort').addEventListener('change', renderBooks);
 $('bRecalc').addEventListener('click', () => { if (State.books.length) recalc(); });
 

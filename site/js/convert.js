@@ -8,7 +8,7 @@ export const CODES = {
   multi: 'Wiele zwrotek w jednej części', dup: 'Powtórzony znacznik', empty: 'Pusta pieśń', dupt: 'Powtórzony tytuł',
   numx: 'Różne numery', ai: 'Poprawione przez AI', bi: 'Pieśń dwujęzyczna – sprawdź podział',
 };
-export const DEFAULTS = { num: true, order: true, split: true, max: 50, long: 70, noAuthor: false, sort: 'num', bi: true, sep: 'blank' };
+export const DEFAULTS = { num: true, order: true, split: true, max: 50, long: 70, noAuthor: false, sort: 'num', bi: true, sep: 'blank', rep: true, repStyle: 'slash', repCustom: '/{tekst}/ x{n}' };
 export const SEP_LINE = '――――――――';
 
 export function normTag(raw) {
@@ -128,6 +128,65 @@ function bilingual(stanzas, o, fmt, warn, ctx) {
   return pages;
 }
 
+/* ---------- powtórzenia: użytkownik wybiera wzór, konwerter ujednolica ---------- */
+export const REPEAT_STYLES = {
+  slash: 'ukośniki: /tekst/ x2',
+  colon: 'znak repetycji: /: tekst :/',
+  bracket: 'nawiasy: [: tekst :]',
+  paren: 'dopisek: tekst (x2)',
+  expand: 'rozpisz – powtórz wersy',
+  remove: 'usuń oznaczenia',
+  custom: 'własny wzór',
+};
+// 1) wszystkie spotykane zapisy → postać kanoniczna „/tekst/ xN” (N może nie być)
+function canonRepeats(t) {
+  t = t.replace(/\[:\s*([\s\S]*?)\s*:\](?:\s*[x×]\s*(\d+))?/gi, (m, x, n) => `/${x}/ x${n || 2}`);
+  t = t.replace(/\/\s*:\s*([\s\S]*?)\s*:\s*\/(?:\s*[x×]\s*(\d+)|\s*(\d+)\s*[x×](?![\p{L}]))?/giu, (m, x, n, n2) => `/${x}/ x${n || n2 || 2}`);
+  t = t.replace(/^\/\s+(?=\S)/gm, '/');
+  t = t.replace(/(\S)\s+\/(?=\s*(?:[x×]\s*\d|\d+\s*[x×]|$))/gimu, '$1/');
+  t = t.replace(/\/\s*[x×]\s*(\d+)/gi, '/ x$1').replace(/\/\s*(\d+)\s*[x×](?![\p{L}])/giu, '/ x$1');
+  t = t.replace(/(\S)\s+[x×]\s+(\d+)\b/gi, '$1 x$2').replace(/(\S)\s*[×]\s*(\d+)\b/g, '$1 x$2');
+  let out = t.split('\n').map(l => l.replace(/\s+$/, ''));
+  const bare = l => l.replace(/^\/|\/\s*x\d+$/g, '').replace(/[^\p{L}\d]+/gu, '').toLowerCase();
+  // „/wers/ x2” i zaraz pod nim ten sam wers wypisany drugi raz → jeden
+  return out.filter((l, i) => !(i > 0 && /^\/.*\/ x\d+$/.test(out[i - 1]) && bare(l) && bare(l) === bare(out[i - 1])));
+}
+// 2) postać kanoniczna → wybrany wzór
+export function normRepeats(lines, style = 'slash', custom = '/{tekst}/ x{n}') {
+  const L = canonRepeats(lines.join('\n'));
+  if (style === 'slash') return L;
+  const out = [];
+  for (let i = 0; i < L.length; i++) {
+    if (!L[i].startsWith('/')) { out.push(L[i]); continue; }
+    // blok od linii zaczynającej się „/” do linii kończącej się „/” albo „/ xN”
+    let j = i; while (j < L.length && !/\/( x\d+)?$/.test(j === i ? L[j].slice(1) : L[j])) j++;
+    if (j >= L.length) { out.push(L[i]); continue; }
+    const m = L[j].match(/\/( x(\d+))?$/);
+    const n = m[2] ? +m[2] : 2;
+    const block = L.slice(i, j + 1);
+    block[0] = block[0].slice(1);
+    block[block.length - 1] = block[block.length - 1].replace(/\/( x\d+)?$/, '').replace(/\s+$/, '');
+    const last = block.length - 1;
+    const cnt = k => k !== 2 ? ` x${k}` : '';
+    if (style === 'expand') { for (let k = 0; k < n; k++) out.push(...block); }
+    else if (style === 'remove') out.push(...block);
+    else {
+      let pre, post;
+      if (style === 'colon') { pre = '/: '; post = ' :/' + cnt(n); }
+      else if (style === 'bracket') { pre = '[: '; post = ' :]' + cnt(n); }
+      else if (style === 'paren') { pre = ''; post = ` (x${n})`; }
+      else {
+        const tpl = custom.includes('{tekst}') ? custom : '/{tekst}/ x{n}';
+        [pre, post] = tpl.replace(/\{n\}/g, n).split('{tekst}');
+      }
+      block[0] = pre + block[0]; block[last] = block[last] + post;
+      out.push(...block);
+    }
+    i = j;
+  }
+  return out;
+}
+
 const child = (root, name) => { for (const c of Array.from(root.childNodes)) if (c.nodeName === name) return c.textContent || ''; return ''; };
 const defaultParse = text => new DOMParser().parseFromString(text, 'application/xml');
 
@@ -206,7 +265,7 @@ export function convert(file, o = DEFAULTS, env = {}) {
   const allLines = secs.flatMap(s => s.raw).filter(r => r.trim());
   const enLines = allLines.filter(l => langOf(l) === 'en').length;
   const useBi = o.bi && enLines >= 2 && enLines >= allLines.length * 0.2;
-  const fmt = p => { if (!o.split) return p; const r = smartLines(p, o); if (r.changed) didSplit = true; return r.lines; };
+  const fmt = p => { if (o.rep) p = normRepeats(p, o.repStyle, o.repCustom); if (!o.split) return p; const r = smartLines(p, o); if (r.changed) didSplit = true; return r.lines; };
   for (const s of secs) {
     const pages = [[[]]];
     for (const r of s.raw) {

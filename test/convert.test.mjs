@@ -44,7 +44,7 @@ test('„Psalm 23” zostaje w tytule', () => {
 test('powtórzenia [: :] to tekst, nie znacznik', () => {
   const s = conv(song('X', '[V1]\n a\n[:Zmartwychwstał Pan,:]\n b'));
   assert.equal(s.chunks.length, 1);
-  assert.match(s.chunks[0].text, /\[:Zmartwychwstał Pan,:\]/);
+  assert.match(s.chunks[0].text, /\/Zmartwychwstał Pan,\/ x2/);
 });
 
 test('literówka w kolejności → nieużyta część tego typu', () => {
@@ -146,4 +146,30 @@ test('wykrywanie języka', async () => {
   assert.equal(langOf('Wielki jest nasz Bóg'), 'pl');
   assert.equal(langOf('How great is our God'), 'en');
   assert.equal(langOf('Alleluja'), '?');
+});
+
+test('ujednolicenie powtórzeń', async () => {
+  const { normRepeats } = await import('../site/js/convert.js');
+  const n = t => normRepeats(t.split('\n')).join('\n');
+  assert.equal(n('/Przyjdźmy tam\nBoży tron/  x2'), '/Przyjdźmy tam\nBoży tron/ x2');
+  assert.equal(n('/: Abba, Ojcze\nO Boże mój.  : / x 2'), '/Abba, Ojcze\nO Boże mój./ x2');
+  assert.equal(n('/: Jezus woła :/'), '/Jezus woła/ x2');
+  assert.equal(n('[:Niech są pełne Jego chwały.:]\nNiech są pełne Jego chwały\nNiebo, ziemia'), '/Niech są pełne Jego chwały./ x2\nNiebo, ziemia');
+  assert.equal(n('/ Jezus zmartwychwstał / x3'), '/Jezus zmartwychwstał/ x3');
+  assert.equal(n('/Raduj się/2x'), '/Raduj się/ x2');
+  assert.equal(n('Alleluja x 2'), 'Alleluja x2');
+  assert.equal(n('Ty i ja / my razem'), 'Ty i ja / my razem');
+});
+
+test('wzór powtórzeń wybrany przez użytkownika', async () => {
+  const { normRepeats } = await import('../site/js/convert.js');
+  const src = ['/: Abba, Ojcze', 'O Boże mój. :/ x 3', 'Inny wers', '[:Alleluja:]'];
+  const n = (st, c) => normRepeats(src, st, c).join('\n');
+  assert.equal(n('slash'), '/Abba, Ojcze\nO Boże mój./ x3\nInny wers\n/Alleluja/ x2');
+  assert.equal(n('colon'), '/: Abba, Ojcze\nO Boże mój. :/ x3\nInny wers\n/: Alleluja :/');
+  assert.equal(n('bracket'), '[: Abba, Ojcze\nO Boże mój. :] x3\nInny wers\n[: Alleluja :]');
+  assert.equal(n('paren'), 'Abba, Ojcze\nO Boże mój. (x3)\nInny wers\nAlleluja (x2)');
+  assert.equal(n('remove'), 'Abba, Ojcze\nO Boże mój.\nInny wers\nAlleluja');
+  assert.equal(n('expand'), 'Abba, Ojcze\nO Boże mój.\nAbba, Ojcze\nO Boże mój.\nAbba, Ojcze\nO Boże mój.\nInny wers\nAlleluja\nAlleluja');
+  assert.equal(n('custom', '{tekst} ({n}×)'), 'Abba, Ojcze\nO Boże mój. (3×)\nInny wers\nAlleluja (2×)');
 });
