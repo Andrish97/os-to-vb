@@ -148,7 +148,7 @@ async function gemini(env, text) {
   if (!env.GEMINI_API_KEY) throw fail(503, 'Na serwerze nie ustawiono klucza Gemini');
   const use = await aiUsage(env);
   if (use.used >= use.limit) throw fail(429, `Wyczerpano dzienny limit AI (${use.limit})`);
-  const model = env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const model = env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },

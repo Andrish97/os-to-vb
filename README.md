@@ -57,7 +57,7 @@ i uruchom ponownie workflow serwera.
 ## Ustawienia serwera (`worker/wrangler.toml`)
 
 - `ALLOWED_ORIGINS`: adresy strony, które mogą korzystać z API (localhost jest zawsze dozwolony)
-- `GEMINI_MODEL`: model Gemini (domyślnie `gemini-2.5-flash`)
+- `GEMINI_MODEL`: model Gemini (domyślnie `gemini-3.5-flash-lite`)
 - `AI_DAILY_LIMIT`: dzienny limit wywołań AI (domyślnie 500)
 
 Po 10 nieudanych próbach logowania z jednego adresu serwer blokuje logowanie na godzinę.

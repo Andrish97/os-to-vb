@@ -5,7 +5,7 @@ compatibility_date = "2025-06-01"
 # Adresy strony, które mogą korzystać z API (oddzielone przecinkami). localhost jest zawsze dozwolony.
 [vars]
 ALLOWED_ORIGINS = "https://andrish97.github.io"
-GEMINI_MODEL = "gemini-2.5-flash"
+GEMINI_MODEL = "gemini-3.5-flash-lite"
 AI_DAILY_LIMIT = "500"
 
 # Identyfikator przestrzeni KV wpisuje automatycznie workflow „Worker” (patrz README).
