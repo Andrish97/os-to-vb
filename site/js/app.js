@@ -309,7 +309,7 @@ async function runTriage() {
   const batches = []; for (let i = 0; i < list.length; i += 100) batches.push(list.slice(i, i + 100));
   if (!confirm(`AI przejrzy ${list.length} pozycji w śpiewniku „${b.name}” (${batches.length} wywołań AI). Propozycje trafią do akceptacji – nic nie zmieni się samo. Kontynuować?`)) return;
   State.stop = false; $('bAiStop').classList.remove('hidden'); $('bTriage').disabled = true;
-  const byId = new Map(list.map(s => [String(s.id), s])); let n = 0, found = 0;
+  const byId = new Map(list.map(s => [String(s.id), s])); let n = 0, found = 0, rated = 0; const kinds = {};
   try {
     for (const batch of batches) {
       if (State.stop) break;
@@ -319,6 +319,7 @@ async function runTriage() {
       const r = await api.triage(b.name, items);
       for (const x of r.items) {
         const s = byId.get(x.id); if (!s) continue;
+        rated++; kinds[x.kind] = (kinds[x.kind] || 0) + 1;
         s.warns = s.warns.filter(w => !w.code.startsWith('ai-'));
         s.ai = { kind: x.kind, action: x.action, reason: x.reason, dupOf: x.dupOf ? byId.get(x.dupOf)?.title || '' : '' };
         if (x.action !== 'zostaw') {
@@ -328,7 +329,10 @@ async function runTriage() {
       }
       n++; markDirty(b); renderFilters(); renderList();
     }
-    $('aiInfo').textContent = `Porządkowanie: przejrzano ${n}/${batches.length} partii, propozycji: ${found}. Wybierz w filtrze typ „AI: …”, żeby je przejrzeć.`;
+    const kt = Object.entries(kinds).map(([k, c]) => `${KIND[k] || k}: ${c}`).join(', ');
+    $('aiInfo').textContent = rated === 0
+      ? `Porządkowanie: AI nie zwróciło ocen dla żadnej z ${list.length} pozycji – spróbuj ponownie albo zmień model AI.`
+      : `Porządkowanie: AI oceniło ${rated} z ${list.length} pozycji (${kt}). Propozycji zmian: ${found}${found ? ' – wybierz w filtrze typ „AI: …”, żeby je przejrzeć' : ' – śpiewnik wygląda na czysty'}.`;
   } catch (e) { $('aiInfo').textContent = 'Porządkowanie przerwane: ' + e.message; }
   finally { $('bAiStop').classList.add('hidden'); $('bTriage').disabled = false; refresh(); }
 }

@@ -182,7 +182,8 @@ async function triage(req, env) {
   const o = await gemini(env, `${TRIAGE}\nŚpiewnik: ${String(b.book || '').slice(0, 100)}\nPozycje (JSON):\n${JSON.stringify(items)}`);
   const ids = new Set(items.map(i => i.id));
   const KINDS = ['piesn', 'ogloszenie', 'odliczanie', 'czytanie', 'modlitwa', 'smiec'], ACTS = ['zostaw', 'przenies', 'usun', 'duplikat', 'podziel', 'popraw'];
-  return json({ items: (o.items || []).filter(x => ids.has(String(x.id))).map(x => ({
+  const raw = Array.isArray(o) ? o : (o.items || o.pozycje || o.results || Object.values(o).find(Array.isArray) || []);
+  return json({ returned: raw.length, items: raw.filter(x => x && ids.has(String(x.id))).map(x => ({
     id: String(x.id), kind: KINDS.includes(x.kind) ? x.kind : 'piesn', action: ACTS.includes(x.action) ? x.action : 'zostaw',
     dupOf: ids.has(String(x.dupOf)) && String(x.dupOf) !== String(x.id) ? String(x.dupOf) : '', reason: String(x.reason || '').slice(0, 200),
   })) });
